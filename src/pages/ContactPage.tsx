@@ -7,7 +7,16 @@ export const ContactPage: React.FC = () => {
   const [orgInfo, setOrgInfo] = useState<OrganizationLocationInfo>(() => {
     try {
       const saved = typeof window !== 'undefined' ? localStorage.getItem('scins_organization_info') : null;
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.headquarters_location === 'Estonia, Europe') {
+          parsed.headquarters_location = INITIAL_ORGANIZATION_INFO.headquarters_location;
+        }
+        if (parsed.editorial_location === 'Estonia, Europe') {
+          parsed.editorial_location = INITIAL_ORGANIZATION_INFO.editorial_location;
+        }
+        return { ...INITIAL_ORGANIZATION_INFO, ...parsed };
+      }
     } catch { }
     return INITIAL_ORGANIZATION_INFO;
   });
@@ -16,7 +25,16 @@ export const ContactPage: React.FC = () => {
     const handleUpdate = () => {
       try {
         const saved = localStorage.getItem('scins_organization_info');
-        if (saved) setOrgInfo(JSON.parse(saved));
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.headquarters_location === 'Estonia, Europe') {
+            parsed.headquarters_location = INITIAL_ORGANIZATION_INFO.headquarters_location;
+          }
+          if (parsed.editorial_location === 'Estonia, Europe') {
+            parsed.editorial_location = INITIAL_ORGANIZATION_INFO.editorial_location;
+          }
+          setOrgInfo({ ...INITIAL_ORGANIZATION_INFO, ...parsed });
+        }
       } catch { }
     };
     window.addEventListener('scins_organization_updated', handleUpdate);
@@ -80,13 +98,13 @@ export const ContactPage: React.FC = () => {
                   Secretariat & Location
                 </span>
                 <h3 className="text-lg font-bold text-slate-900 font-display">
-                  European Secretariat
+                  {orgInfo.headquarters_title || 'Global Secretariat & Headquarters'}
                 </h3>
               </div>
               <div className="space-y-3 text-xs sm:text-sm text-slate-600">
                 <div className="flex items-start">
                   <MapPin className="w-4 h-4 text-[#0E7490] mr-2.5 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700 font-medium">{orgInfo.headquarters_location || 'Estonia, Europe'}</span>
+                  <span className="text-slate-700 font-medium">{orgInfo.headquarters_location || '30 N Gould St Ste R, Sheridan, WY 82801, USA'}</span>
                 </div>
                 <div className="flex items-center">
                   <Mail className="w-4 h-4 text-[#0E7490] mr-2.5 flex-shrink-0" />

@@ -39,7 +39,6 @@ import {
   ArrowRight,
   Star,
   Globe,
-  Building2,
   Tag,
   ExternalLink,
   Zap,
@@ -53,12 +52,14 @@ import {
   Save,
   CreditCard,
   Link as LinkIcon,
+  Lock,
   Hotel,
   Mail,
   Phone,
   Headphones,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  GripVertical
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { MediaUploadInput } from './MediaUploadInput';
@@ -70,9 +71,8 @@ import { PublicCardPreviewModal } from './PublicCardPreviewModal';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { api } from '../../services/api';
 import { toDateInputValue } from '../../utils/dateUtils';
-import { getTierSchedules, validateTierDates } from '../../utils/pricingTiers';
+import { getTierSchedules, validateTierDates, CURRENCY_SYMBOLS, getCurrencySymbol } from '../../utils/pricingTiers';
 import {
-  COMMITTEE_MEMBERS,
   SPONSORS,
   MEDIA_PARTNERS,
   REGISTRATION_CATEGORIES,
@@ -84,6 +84,7 @@ import {
   Speaker,
   Session,
   RegistrationCategory,
+  CurrencyPriceEntry,
   ConferenceMode,
   ConferenceStatus,
   ScheduleItem,
@@ -115,50 +116,6 @@ const SCIENTIFIC_DOMAINS = [
   'Renewable Energy & Sustainability',
   'Robotics & Biomedical Engineering',
   'Cardiology & Vascular Medicine'
-];
-
-// Curated Hero Presets
-const HERO_PRESETS = [
-  {
-    name: 'Biotechnology & Macromolecules',
-    url: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1600&q=80',
-    category: 'Biotech'
-  },
-  {
-    name: 'Nanomedicine & Targeted Delivery',
-    url: 'https://images.unsplash.com/photo-1576086213369-97a306d36557?auto=format&fit=crop&w=1600&q=80',
-    category: 'Medicine'
-  },
-  {
-    name: 'AI Neural Networks & Healthcare',
-    url: 'https://images.unsplash.com/photo-1507668077129-56e32842fceb?auto=format&fit=crop&w=1600&q=80',
-    category: 'AI / Tech'
-  },
-  {
-    name: 'Green Polymers & Sustainable Chemistry',
-    url: 'https://images.unsplash.com/photo-1581093458791-9f3c3900df4b?auto=format&fit=crop&w=1600&q=80',
-    category: 'Green Tech'
-  },
-  {
-    name: 'Quantum Physics & Superconductivity',
-    url: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=1600&q=80',
-    category: 'Quantum'
-  },
-  {
-    name: 'Oncology Research & Precision Therapy',
-    url: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=1600&q=80',
-    category: 'Oncology'
-  },
-  {
-    name: 'Grand European Convention Center',
-    url: 'https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=1600&q=80',
-    category: 'Venue'
-  },
-  {
-    name: 'Modern Futuristic Auditorium',
-    url: 'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&w=1600&q=80',
-    category: 'Auditorium'
-  }
 ];
 
 // Curated Chair Photo Presets
@@ -345,41 +302,26 @@ const buildInitialFormData = (conf?: Conference | null) => {
       detailed_about: conf.detailed_about || conf.description || '',
       about_highlights: (conf.about_highlights && conf.about_highlights.length === 4)
         ? conf.about_highlights
-        : [
-            'Over 450+ physical attendees from 48 nations',
-            '20 specialized scientific tracks & breakout rooms',
-            'Elsevier Scopus-indexed special issue publication',
-            'Direct B2B technology transfer & venture showcase'
-          ],
+        : (conf.about_highlights || ['', '', '', '']),
       gallery_images: (conf.gallery_images && conf.gallery_images.length === 4)
         ? conf.gallery_images
-        : [
-            'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=600&q=80',
-            'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=600&q=80',
-            'https://images.unsplash.com/photo-1507668077129-56e32842fceb?auto=format&fit=crop&w=600&q=80',
-            'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=600&q=80'
-          ],
-      objectives: conf.objectives || [
-        'Catalyze interdisciplinary breakthroughs',
-        'Accelerate translational innovation and clinical deployment',
-        'Bridge theoretical scientific discovery with industrial scaling',
-        'Provide early-career researchers with high-visibility presentation tracks'
-      ],
-      target_audience: conf.target_audience || ['Research Scientists', 'Academicians', 'Ph.D. Scholars', 'Industry Directors', 'Clinical Investigators'],
-      welcome_heading: conf.welcome_heading || 'Message from the General Chair',
+        : (conf.gallery_images || ['', '', '', '']),
+      objectives: conf.objectives || [],
+      target_audience: conf.target_audience || [],
+      welcome_heading: conf.welcome_heading || '',
       welcome_message: conf.welcome_message || '',
       welcome_speaker_name: conf.welcome_speaker_name || '',
-      welcome_speaker_role: conf.welcome_speaker_role || 'Conference Chair',
+      welcome_speaker_role: conf.welcome_speaker_role || '',
       welcome_speaker_title: conf.welcome_speaker_title || '',
-      welcome_speaker_image: conf.welcome_speaker_image || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-      welcome_footer_text: conf.welcome_footer_text || 'Join us to collaborate, innovate, and drive scientific excellence forward.',
-      exhibitor_heading: conf.exhibitor_heading || 'Global Industry Leaders & Technology Showcase',
+      welcome_speaker_image: conf.welcome_speaker_image || '',
+      welcome_footer_text: conf.welcome_footer_text || '',
+      exhibitor_heading: conf.exhibitor_heading || '',
       exhibitor_message: conf.exhibitor_message || '',
-      exhibitor_speaker_name: conf.exhibitor_speaker_name || 'Confirmed Industry Exhibitors',
-      exhibitor_speaker_role: conf.exhibitor_speaker_role || 'Platinum & Gold Partners',
-      exhibitor_speaker_title: conf.exhibitor_speaker_title || 'Main Exhibition Hall & Innovation Pavilions',
-      exhibitor_image: conf.exhibitor_image || 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?auto=format&fit=crop&w=500&q=80',
-      exhibitor_footer_text: conf.exhibitor_footer_text || 'Live demonstrations and commercial partner consultations scheduled throughout the congress.',
+      exhibitor_speaker_name: conf.exhibitor_speaker_name || '',
+      exhibitor_speaker_role: conf.exhibitor_speaker_role || '',
+      exhibitor_speaker_title: conf.exhibitor_speaker_title || '',
+      exhibitor_image: conf.exhibitor_image || '',
+      exhibitor_footer_text: conf.exhibitor_footer_text || '',
       meta_title: conf.meta_title || '',
       meta_description: conf.meta_description || '',
       keywords: conf.keywords || '',
@@ -388,317 +330,200 @@ const buildInitialFormData = (conf?: Conference | null) => {
       sessions: conf.sessions ? conf.sessions.map(s => ({ ...s })) : [],
       categories: (conf.categories && conf.categories.length > 0)
         ? conf.categories.map((c, idx) => {
-            const std = Number(c.price ?? c.standard_fee ?? c.industry_price ?? c.tier3_price ?? 799);
-            const early = Number(c.early_bird_price ?? c.early_bird_fee ?? c.academic_price ?? c.tier1_price ?? 649);
-            const mid = Number(c.tier2_price ?? Math.round((early + std) / 2));
-            const acad = Number(c.academic_price ?? early);
-            const ind = Number(c.industry_price ?? std);
-            const stud = Number(c.student_price ?? Math.round(acad * 0.7));
+            const std = Number(c.price || c.standard_fee || c.tier3_price || 799);
+            const eb = Number(c.early_bird_price || c.early_bird_fee || c.tier1_price || (std > 100 ? std - 100 : std));
+            const t2 = Number(c.tier2_price || Math.round((eb + std) / 2));
+            const currPrices = Array.isArray(c.currency_prices) && c.currency_prices.length > 0
+              ? c.currency_prices.map((cp: any) => ({
+                  currency: (cp.currency || 'USD').toUpperCase().trim(),
+                  price: Number(cp.price ?? cp.tier3_price ?? std),
+                  early_bird_price: Number(cp.early_bird_price ?? cp.tier1_price ?? eb),
+                  tier1_price: Number(cp.tier1_price ?? cp.early_bird_price ?? eb),
+                  tier2_price: Number(cp.tier2_price ?? t2),
+                  tier3_price: Number(cp.tier3_price ?? cp.price ?? std)
+                }))
+              : [
+                  { currency: 'USD', price: std, early_bird_price: eb, tier1_price: eb, tier2_price: t2, tier3_price: std },
+                  { currency: 'EUR', price: std, early_bird_price: eb, tier1_price: eb, tier2_price: t2, tier3_price: std },
+                  { currency: 'GBP', price: std, early_bird_price: eb, tier1_price: eb, tier2_price: t2, tier3_price: std }
+                ];
             return {
               ...c,
               id: c.id || (idx + 1),
+              conference_id: c.conference_id || conf.id || 1,
               currency: c.currency || 'USD',
               price: std,
               standard_fee: std,
               tier3_price: std,
-              industry_price: ind,
-              early_bird_price: early,
-              early_bird_fee: early,
-              tier1_price: early,
-              tier2_price: mid,
-              academic_price: acad,
-              student_price: stud,
-              tier1_label: c.tier1_label || 'Early Bird Price',
-              tier2_label: c.tier2_label || 'First Call Price',
-              tier3_label: c.tier3_label || 'Final Call Registration',
+              early_bird_price: eb,
+              early_bird_fee: eb,
+              tier1_price: eb,
+              tier2_price: t2,
+              currency_prices: currPrices,
               is_active: c.is_active !== undefined ? Boolean(c.is_active) : true,
               display_order: Number(c.display_order ?? (idx + 1)),
               payment_gateway_link: c.payment_gateway_link || ''
             };
           })
         : (REGISTRATION_CATEGORIES.filter(c => c.conference_id === conf.id).length > 0
-          ? REGISTRATION_CATEGORIES.filter(c => c.conference_id === conf.id).map((c, idx) => ({
-              ...c,
-              id: c.id || (idx + 1),
-              currency: c.currency || 'USD',
-              is_active: c.is_active !== undefined ? Boolean(c.is_active) : true,
-              display_order: Number(c.display_order ?? (idx + 1)),
-              payment_gateway_link: c.payment_gateway_link || `https://buy.stripe.com/scins_c${conf.id || 1}_p${c.id || (idx + 1)}_${(c.name || 'pass').toLowerCase().replace(/[^a-z0-9]+/g, '_')}`
-            }))
-          : REGISTRATION_CATEGORIES.slice(0, 4).map((c, idx) => ({
-              ...c,
-              id: idx + 1,
-              currency: c.currency || 'USD',
-              is_active: true,
-              display_order: idx + 1,
-              payment_gateway_link: c.payment_gateway_link || `https://buy.stripe.com/scins_c${conf.id || 1}_p${idx + 1}_${(c.name || 'pass').toLowerCase().replace(/[^a-z0-9]+/g, '_')}`
-            }))),
-      indexing_partners: conf.indexing_partners || [
-        'Elsevier ScienceDirect',
-        'Scopus Indexed Proceedings',
-        'Web of Science (Clarivate)',
-        'Springer Nature Materials'
-      ],
+          ? REGISTRATION_CATEGORIES.filter(c => c.conference_id === conf.id).map((c, idx) => {
+              const std = Number(c.price || c.standard_fee || c.tier3_price || 799);
+              const eb = Number(c.early_bird_price || c.early_bird_fee || c.tier1_price || (std > 100 ? std - 100 : std));
+              const t2 = Number(c.tier2_price || Math.round((eb + std) / 2));
+              return {
+                ...c,
+                conference_id: c.conference_id || conf.id || 1,
+                currency_prices: [
+                  { currency: 'USD', price: std, early_bird_price: eb, tier1_price: eb, tier2_price: t2, tier3_price: std },
+                  { currency: 'EUR', price: std, early_bird_price: eb, tier1_price: eb, tier2_price: t2, tier3_price: std },
+                  { currency: 'GBP', price: std, early_bird_price: eb, tier1_price: eb, tier2_price: t2, tier3_price: std }
+                ]
+              };
+            })
+          : []),
+      indexing_partners: conf.indexing_partners || [],
       journal_name: conf.journal_name || '',
       journal_issn: conf.journal_issn || '',
       journal_logo_url: conf.journal_logo_url || '',
-      committee_heading: conf.committee_heading || 'Organizing Committee & Chairs',
-      committee_description: conf.committee_description || 'Distinguished scholars and experts guiding the scientific program and conference vision',
-      speakers_badge: conf.speakers_badge || 'Distinguished Lineup',
-      speakers_heading: conf.speakers_heading || 'Keynote Speakers',
-      speakers_description: conf.speakers_description || 'World-renowned experts delivering visionary insights and pioneering research findings',
+      committee_heading: conf.committee_heading || '',
+      committee_description: conf.committee_description || '',
+      speakers_badge: conf.speakers_badge || '',
+      speakers_heading: conf.speakers_heading || '',
+      speakers_description: conf.speakers_description || '',
       sponsors: (conf.sponsors && conf.sponsors.length > 0)
         ? conf.sponsors.map(s => ({ ...s }))
         : (SPONSORS.filter(s => s.conference_id === conf.id).length > 0
           ? SPONSORS.filter(s => s.conference_id === conf.id).map(s => ({ ...s }))
-          : SPONSORS.slice(0, 4).map(s => ({ ...s }))),
+          : []),
       media_partners: (conf.media_partners && conf.media_partners.length > 0)
         ? conf.media_partners.map(m => ({ ...m }))
         : (MEDIA_PARTNERS.filter(m => m.conference_id === conf.id).length > 0
           ? MEDIA_PARTNERS.filter(m => m.conference_id === conf.id).map(m => ({ ...m }))
-          : MEDIA_PARTNERS.slice(0, 4).map(m => ({ ...m }))),
+          : []),
       schedule: (conf.schedule && conf.schedule.length > 0)
         ? conf.schedule.map(s => ({ ...s }))
         : (SCHEDULE_ITEMS.filter(s => s.conference_id === conf.id).length > 0
           ? SCHEDULE_ITEMS.filter(s => s.conference_id === conf.id).map(s => ({ ...s }))
-          : SCHEDULE_ITEMS.filter(s => s.conference_id === 1).map(s => ({ ...s }))),
-      hotel_name: conf.hotel_name || 'Official Partner 4-Star Congress Hotel',
-      accommodation_price_per_day: typeof conf.accommodation_price_per_day === 'number' ? conf.accommodation_price_per_day : 120,
-      support_email: conf.support_email || 'scinsmedia@gmail.com',
-      support_phone: conf.support_phone || '+1 (415) 800-3490',
-      support_label: conf.support_label || 'Secretariat Desk',
-      support_turnaround: conf.support_turnaround || 'Typical response turnaround is within 24 hours on business days.',
-      secretariat_section_title: conf.secretariat_section_title || 'Contact Congress Secretariat',
-      secretariat_section_description: conf.secretariat_section_description || 'Have questions regarding registration, abstract acceptance, visa invitation letters, or exhibition opportunities? Submit your inquiry directly to the organizing committee.',
-      secretariat_association_title: conf.secretariat_association_title || 'Conference Association',
-      secretariat_conference_name: conf.secretariat_conference_name || conf.title || '',
-      secretariat_dates: conf.secretariat_dates || (conf.start_date && conf.end_date ? `${conf.start_date} – ${conf.end_date}` : conf.start_date || ''),
-      secretariat_location: conf.secretariat_location || (conf.city && conf.country ? `${conf.city}, ${conf.country}` : conf.city || conf.country || '')
+          : []),
+      hotel_name: conf.hotel_name || '',
+      accommodation_price_per_day: typeof conf.accommodation_price_per_day === 'number' ? conf.accommodation_price_per_day : undefined,
+      support_email: conf.support_email || '',
+      support_phone: conf.support_phone || '',
+      support_label: conf.support_label || '',
+      support_turnaround: conf.support_turnaround || '',
+      secretariat_section_title: conf.secretariat_section_title || '',
+      secretariat_section_description: conf.secretariat_section_description || '',
+      secretariat_association_title: conf.secretariat_association_title || '',
+      secretariat_conference_name: conf.secretariat_conference_name || '',
+      secretariat_dates: conf.secretariat_dates || '',
+      secretariat_location: conf.secretariat_location || ''
     };
   }
 
   return {
-    title: '3rd International Congress on Quantum Computing & Advanced Materials',
-    short_title: 'QuantumMat 2026',
-    slug: 'quantum-computing-advanced-materials-2026',
-    conference_code: 'SCINS-QNT-2026',
+    title: '',
+    short_title: '',
+    slug: '',
+    conference_code: '',
     display_order: 1,
-    theme: 'Engineering Next-Generation Quantum Coherence and Topological Nanostructures',
-    tagline: 'Pioneering Scalable Quantum Architectures and Superconducting Materials',
-    domain: 'Quantum Computing & Physics',
-    start_date: '2026-09-14',
-    end_date: '2026-09-16',
-    city: 'Boston',
-    country: 'United States',
-    venue: 'Boston Convention & Exhibition Center',
-    venue_address: '415 Summer St, Boston, MA 02210, United States',
-    venue_photo: 'https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=1200&q=80',
-    venue_maps_url: 'https://maps.google.com/?q=415+Summer+St+Boston+MA+02210+United+States',
-    venue_description: 'Premier convention hall featuring state-of-the-art keynote auditoriums, specialized scientific breakout rooms, and expansive exhibition space.',
-    timezone: 'America/New_York (UTC-4)',
-    abstract_deadline: '2026-07-15',
-    early_bird_deadline: '2026-06-30',
-    registration_deadline: '2026-09-01',
-    tier1_name: 'Early Bird Price',
-    tier1_start_date: '2026-03-01',
-    tier1_end_date: '2026-06-30',
-    tier2_name: 'First Call Price',
-    tier2_start_date: '2026-07-01',
-    tier2_end_date: '2026-08-15',
-    tier3_name: 'Final Call Registration',
-    tier3_start_date: '2026-08-16',
-    tier3_end_date: '2026-09-01',
+    theme: '',
+    tagline: '',
+    domain: '',
+    start_date: '',
+    end_date: '',
+    city: '',
+    country: '',
+    venue: '',
+    venue_address: '',
+    venue_photo: '',
+    venue_maps_url: '',
+    venue_description: '',
+    timezone: '',
+    abstract_deadline: '',
+    early_bird_deadline: '',
+    registration_deadline: '',
+    tier1_name: '',
+    tier1_start_date: '',
+    tier1_end_date: '',
+    tier2_name: '',
+    tier2_start_date: '',
+    tier2_end_date: '',
+    tier3_name: '',
+    tier3_start_date: '',
+    tier3_end_date: '',
     accept_late_breaking: true,
-    cme_credits_eligible: true,
+    cme_credits_eligible: false,
     mode: 'hybrid' as ConferenceMode,
-    status: 'published' as ConferenceStatus,
-    featured_badge: '3rd Global Flagship Edition',
-    primary_language: 'English (Simultaneous Translation Available)',
-    max_attendees: 900,
-    hero_image: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=1600&q=80',
+    status: 'draft' as ConferenceStatus,
+    featured_badge: '',
+    primary_language: '',
+    max_attendees: undefined,
+    hero_image: '',
     logo_url: '',
-    program_image: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=1200&q=80',
-    flyer_url: 'https://scinsmedia.org/flyers/quantummat-2026-official-brochure.pdf',
+    program_image: '',
+    flyer_url: '',
     sample_abstract_url: '',
     accent_color: 'teal',
-    about_heading: 'Accelerating Sustainable Quantum Breakthroughs & Computational Decarbonization',
-    description: 'The world premier gathering of quantum physicists, topological material scientists, cryogenics engineers, and algorithm architects convening to accelerate scalable quantum coherent systems.',
-    detailed_about: `QuantumMat 2026 represents the pinnacle of global scientific collaboration in quantum information systems and superconducting topological matters. Over three intensive days in Boston, world-renowned academicians, Nobel laureates, and industry leaders will present groundbreaking breakthroughs in trapped-ion qubits, fault-tolerant error correction, cryogenic CMOS interfacing, and 2D materials.\n\nAll accepted and peer-reviewed abstracts will be published in Scopus and Web of Science indexed international proceedings, granting authors immediate global scientific recognition and citations across premier databases.`,
-    about_highlights: [
-      'Over 550+ physical attendees from 42 nations',
-      '20 specialized scientific tracks & breakout rooms',
-      'Elsevier Scopus-indexed special issue publication',
-      'Direct B2B technology transfer & venture showcase'
-    ],
-    objectives: [
-      'Catalyze interdisciplinary breakthroughs between solid-state physicists and algorithm engineers',
-      'Accelerate fault-tolerant quantum error correction and topological qubit fabrication',
-      'Bridge theoretical quantum chemistry with industrial materials science deployment',
-      'Provide early-career researchers with high-visibility plenary presentation opportunities'
-    ],
-    target_audience: ['Quantum Physicists', 'Materials Scientists', 'Semiconductor Engineers', 'Ph.D. Fellows', 'Biotech & Pharma Investigators', 'Venture Partners'],
-    welcome_heading: 'Message from the General Chair',
-    welcome_message: 'On behalf of the International Scientific Organizing Committee, it is my utmost privilege to welcome you to QuantumMat 2026 in Boston. Together, we are engineering the mathematical foundations and material paradigms that will define the next century of computation.',
-    welcome_speaker_name: 'Prof. Julian Vance, Ph.D.',
-    welcome_speaker_role: 'Conference Chair',
-    welcome_speaker_title: 'Chair of Quantum Physics & Director of Center for Topological Materials, MIT',
-    welcome_speaker_image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-    welcome_footer_text: 'Join us at QuantumMat 2026 in Boston to collaborate, innovate, and drive scientific excellence forward.',
-    exhibitor_heading: 'Global Industry Leaders & Technology Showcase',
-    exhibitor_message: 'Explore breakthrough quantum hardware technologies, cryogenic refrigeration systems, and industrial software toolkits from premier international partners including IBM Quantum, Rigetti, Oxford Instruments, and Bluefors. Connect with technical directors, review prototype dilution refrigerators, and explore commercial partnerships across both days of the congress.',
-    exhibitor_speaker_name: 'Confirmed Industry Exhibitors',
-    exhibitor_speaker_role: 'Platinum & Gold Partners',
-    exhibitor_speaker_title: 'Main Exhibition Hall & Innovation Pavilions (Booths P-101 to E-408)',
-    exhibitor_image: 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?auto=format&fit=crop&w=500&q=80',
-    exhibitor_footer_text: 'Live demonstrations and commercial partner consultations scheduled throughout the congress.',
-    meta_title: '3rd International Congress on Quantum Computing & Advanced Materials | Boston 2026',
-    meta_description: 'Join 900+ global scientists at QuantumMat 2026 in Boston. Explore 20 scientific sessions on quantum hardware, topological materials, and Scopus indexed publications.',
-    keywords: 'quantum computing, advanced materials, topological insulators, Boston conference 2026, Scopus indexed',
-    committee: [
-      {
-        id: 1,
-        name: 'Prof. Julian Vance, Ph.D.',
-        designation: 'Chair of Quantum Physics',
-        institution: 'Massachusetts Institute of Technology (MIT)',
-        country: 'United States',
-        committee_role: 'General Chair' as const,
-        photo_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-        biography: 'Pioneered non-Abelian anyon braiding in semiconductor-superconductor heterostructures with over 18,000 citations.',
-        display_order: 1
-      },
-      {
-        id: 2,
-        name: 'Dr. Elena Rostova, D.Sc.',
-        designation: 'Head of Cryogenic Materials Lab',
-        institution: 'ETH Zürich',
-        country: 'Switzerland',
-        committee_role: 'Co-Chair' as const,
-        photo_url: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=400&q=80',
-        biography: 'World authority on high-Tc cuprate superconductor interfaces and cryogenic millikelvin instrumentation.',
-        display_order: 2
-      },
-      {
-        id: 3,
-        name: 'Prof. Kenji Takahashi',
-        designation: 'Director of Topological Computing',
-        institution: 'University of Tokyo / RIKEN',
-        country: 'Japan',
-        committee_role: 'Scientific Committee' as const,
-        photo_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-        biography: 'Leader in 2D van der Waals heterostructure fabrication and Majorana fermion verification experiments.',
-        display_order: 3
-      },
-      {
-        id: 4,
-        name: 'Dr. Amara Thorne, Ph.D.',
-        designation: 'Principal Quantum Architect',
-        institution: 'Oxford Quantum Information Center',
-        country: 'United Kingdom',
-        committee_role: 'Scientific Committee' as const,
-        photo_url: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80',
-        biography: 'Specializes in fault-tolerant surface codes and optical interconnects for modular dilution refrigerators.',
-        display_order: 4
-      }
-    ],
-    speakers: [
-      {
-        id: 1,
-        name: 'Prof. Julian Vance',
-        prefix: 'Prof.',
-        designation: 'Chair of Quantum Physics & MIT Fellow',
-        institution: 'Massachusetts Institute of Technology (MIT)',
-        country: 'United States',
-        research_domain: 'Quantum Physics',
-        speaker_type: 'Plenary Keynote',
-        presentation_title: 'Topological Protection and Fault-Tolerant Braiding in Majorana Nanowires',
-        photo_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-        biography: 'Global pioneer in solid-state quantum computation and non-Abelian statistics.',
-        h_index: 68
-      },
-      {
-        id: 2,
-        name: 'Dr. Elena Rostova',
-        prefix: 'Dr.',
-        designation: 'Head of Cryogenic Nanomaterials',
-        institution: 'ETH Zürich',
-        country: 'Switzerland',
-        research_domain: 'Materials Science',
-        speaker_type: 'Distinguished Speaker',
-        presentation_title: 'Superconducting Heterostructures at the 10 Millikelvin Frontier',
-        photo_url: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=400&q=80',
-        biography: 'Recipient of the European Physical Society Condensed Matter Prize.',
-        h_index: 52
-      },
-      {
-        id: 3,
-        name: 'Prof. Kenji Takahashi',
-        prefix: 'Prof.',
-        designation: 'Director of Topological Computing',
-        institution: 'University of Tokyo',
-        country: 'Japan',
-        research_domain: 'Quantum Computing',
-        speaker_type: 'Keynote Speaker',
-        presentation_title: 'Scalable 2D van der Waals Josephson Junctions for Quantum Coherence',
-        photo_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-        biography: 'Over 140 peer-reviewed papers in Nature and Physical Review Letters.',
-        h_index: 49
-      }
-    ],
+    about_heading: '',
+    description: '',
+    detailed_about: '',
+    about_highlights: ['', '', '', ''],
+    gallery_images: ['', '', '', ''],
+    objectives: [],
+    target_audience: [],
+    welcome_heading: '',
+    welcome_message: '',
+    welcome_speaker_name: '',
+    welcome_speaker_role: '',
+    welcome_speaker_title: '',
+    welcome_speaker_image: '',
+    welcome_footer_text: '',
+    exhibitor_heading: '',
+    exhibitor_message: '',
+    exhibitor_speaker_name: '',
+    exhibitor_speaker_role: '',
+    exhibitor_speaker_title: '',
+    exhibitor_image: '',
+    exhibitor_footer_text: '',
+    meta_title: '',
+    meta_description: '',
+    keywords: '',
+    committee: [],
+    speakers: [],
     sessions: [],
-    categories: [
-      {
-        id: 1,
-        code: 'ACAD-PASS',
-        name: 'Academic & Faculty Delegate',
-        price: 799,
-        early_bird_price: 649,
-        currency: 'USD',
-        description: 'Standard academic and faculty delegate pass with presentation privileges upon review.',
-        payment_gateway_link: 'https://buy.stripe.com/scins_default_acad_pass_2026',
-        is_active: true,
-        display_order: 1,
-        benefits: [
-          'Full access to all 20 scientific breakout tracks & symposia',
-          'Oral / Poster presentation slot upon peer review',
-          'Official Scopus-indexed congress proceedings volume',
-          'Daily buffet networking luncheons & coffee breaks',
-          'Formal Certificate of Scientific Participation'
-        ],
-        is_popular: true
-      }
-    ],
-    indexing_partners: [
-      'Elsevier ScienceDirect',
-      'Scopus Indexed Proceedings',
-      'Web of Science (Clarivate)',
-      'Springer Nature Materials',
-      'IEEE Xplore Digital Library',
-      'PubMed / MEDLINE'
-    ],
-    journal_name: 'Journal of Quantum Materials & Solid-State Computing',
-    journal_issn: 'ISSN 2831-9042 (Print) | 2831-9050 (Online)',
+    categories: [],
+    indexing_partners: [],
+    journal_name: '',
+    journal_issn: '',
     journal_logo_url: '',
-    committee_heading: 'Organizing Committee & Chairs',
-    committee_description: 'Distinguished scholars and experts guiding the scientific program and conference vision',
-    speakers_badge: 'Distinguished Lineup',
-    speakers_heading: 'Keynote Speakers',
-    speakers_description: 'World-renowned experts delivering visionary insights and pioneering research findings',
-    sponsors: SPONSORS.slice(0, 4).map((s, idx) => ({ ...s, id: idx + 1, conference_id: 1 })),
-    media_partners: MEDIA_PARTNERS.slice(0, 4).map((m, idx) => ({ ...m, id: idx + 1, conference_id: 1 })),
-    schedule: SCHEDULE_ITEMS.filter(s => s.conference_id === 1).map((s, idx) => ({ ...s, id: idx + 1 })),
-    hotel_name: 'Official Partner 4-Star Congress Hotel',
-    accommodation_price_per_day: 120,
-    support_email: 'scinsmedia@gmail.com',
-    support_phone: '+1 (415) 800-3490',
-    support_label: 'Secretariat Desk',
-    support_turnaround: 'Typical response turnaround is within 24 hours on business days.',
-    secretariat_section_title: 'Contact Congress Secretariat',
-    secretariat_section_description: 'Have questions regarding registration, abstract acceptance, visa invitation letters, or exhibition opportunities? Submit your inquiry directly to the organizing committee.',
-    secretariat_association_title: 'Conference Association',
-    secretariat_conference_name: '3rd International Congress on Quantum Computing & Advanced Materials',
-    secretariat_dates: '2026-09-14 – 2026-09-16',
-    secretariat_location: 'Boston, United States'
+    committee_heading: '',
+    committee_description: '',
+    speakers_badge: '',
+    speakers_heading: '',
+    speakers_description: '',
+    sponsors: [],
+    media_partners: [],
+    schedule: [],
+    hotel_name: '',
+    accommodation_price_per_day: undefined,
+    support_email: '',
+    support_phone: '',
+    support_label: '',
+    support_turnaround: '',
+    secretariat_section_title: '',
+    secretariat_section_description: '',
+    secretariat_association_title: '',
+    secretariat_conference_name: '',
+    secretariat_dates: '',
+    secretariat_location: ''
   };
+};
+
+export const isValidSlug = (s?: string): boolean => {
+  if (!s || typeof s !== 'string') return false;
+  const trimmed = s.trim();
+  if (trimmed.length < 3 || trimmed.length > 100) return false;
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmed);
 };
 
 export const CongressWizard: React.FC<CongressWizardProps> = ({
@@ -718,12 +543,23 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [publishedConference, setPublishedConference] = useState<Conference | null>(null);
+  const [existingConferences, setExistingConferences] = useState<Conference[]>([]);
+
+  useEffect(() => {
+    api.getConferences()
+      .then(confs => {
+        if (Array.isArray(confs)) setExistingConferences(confs);
+      })
+      .catch(() => {});
+  }, []);
 
   // Step 9: Committee Management State
   const [committeeFilterCategory, setCommitteeFilterCategory] = useState<string>('All');
   const [editingCommitteeMember, setEditingCommitteeMember] = useState<Partial<CommitteeMember> | null>(null);
   const [isCommitteeModalOpen, setIsCommitteeModalOpen] = useState(false);
   const [deletingCommitteeMemberId, setDeletingCommitteeMemberId] = useState<number | null>(null);
+  const [draggedCommitteeIndex, setDraggedCommitteeIndex] = useState<number | null>(null);
+  const [dragOverCommitteeIndex, setDragOverCommitteeIndex] = useState<number | null>(null);
 
   // Step 10: Speaker Management State
   const [speakerFilterType, setSpeakerFilterType] = useState<string>('All');
@@ -809,14 +645,14 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
       flyer_url: formData.flyer_url || '',
       sample_abstract_url: formData.sample_abstract_url || '',
       featured_badge: formData.featured_badge || '',
-      welcome_heading: formData.welcome_heading || 'Message from the General Chair',
+      welcome_heading: formData.welcome_heading || '',
       welcome_message: formData.welcome_message || '',
       welcome_speaker_name: formData.welcome_speaker_name || '',
-      welcome_speaker_role: formData.welcome_speaker_role || 'Conference Chair',
+      welcome_speaker_role: formData.welcome_speaker_role || '',
       welcome_speaker_title: formData.welcome_speaker_title || '',
       welcome_speaker_image: formData.welcome_speaker_image || '',
       welcome_footer_text: formData.welcome_footer_text || '',
-      exhibitor_heading: formData.exhibitor_heading || 'Global Industry Leaders & Technology Showcase',
+      exhibitor_heading: formData.exhibitor_heading || '',
       exhibitor_message: formData.exhibitor_message || '',
       exhibitor_speaker_name: formData.exhibitor_speaker_name || '',
       exhibitor_speaker_role: formData.exhibitor_speaker_role || '',
@@ -833,15 +669,15 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
       sponsors: formData.sponsors || [],
       media_partners: formData.media_partners || [],
       schedule: formData.schedule || [],
-      hotel_name: formData.hotel_name || 'Official Partner 4-Star Congress Hotel',
-      accommodation_price_per_day: Number(formData.accommodation_price_per_day) || 120,
-      support_email: formData.support_email || 'scinsmedia@gmail.com',
-      support_phone: formData.support_phone || '+1 (415) 800-3490',
-      support_label: formData.support_label || 'Secretariat Desk',
-      support_turnaround: formData.support_turnaround || 'Typical response turnaround is within 24 hours on business days.',
-      secretariat_section_title: formData.secretariat_section_title || 'Contact Congress Secretariat',
-      secretariat_section_description: formData.secretariat_section_description || 'Have questions regarding registration, abstract acceptance, visa invitation letters, or exhibition opportunities? Submit your inquiry directly to the organizing committee.',
-      secretariat_association_title: formData.secretariat_association_title || 'Conference Association',
+      hotel_name: formData.hotel_name || '',
+      accommodation_price_per_day: Number(formData.accommodation_price_per_day) || 0,
+      support_email: formData.support_email || '',
+      support_phone: formData.support_phone || '',
+      support_label: formData.support_label || '',
+      support_turnaround: formData.support_turnaround || '',
+      secretariat_section_title: formData.secretariat_section_title || '',
+      secretariat_section_description: formData.secretariat_section_description || '',
+      secretariat_association_title: formData.secretariat_association_title || '',
       secretariat_conference_name: formData.secretariat_conference_name || formData.title || '',
       secretariat_dates: formData.secretariat_dates || (formData.start_date && formData.end_date ? `${formData.start_date} – ${formData.end_date}` : formData.start_date || ''),
       secretariat_location: formData.secretariat_location || (formData.city && formData.country ? `${formData.city}, ${formData.country}` : formData.city || formData.country || ''),
@@ -850,8 +686,8 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
   }, [formData, initialConference]);
 
   const STEPS = [
-    { num: 1, title: 'Title & Code', subtitle: 'Congress title, domain & code' },
-    { num: 2, title: 'Venue & City', subtitle: 'Dates, city & convention center' },
+    { num: 1, title: 'Title & Code', subtitle: 'Congress title & code' },
+    { num: 2, title: 'Dates & Location', subtitle: 'Dates, host city & country' },
     { num: 3, title: 'Deadlines', subtitle: 'Abstracts, early bird & dates' },
     { num: 4, title: 'Format & Status', subtitle: 'Mode, capacity & live status' },
     { num: 5, title: 'Hero Media', subtitle: 'Hero & program banners' },
@@ -866,16 +702,28 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
     { num: 14, title: 'Final Review', subtitle: 'Validation & MySQL publish' }
   ];
 
-  // Helper for Auto-Generating Code & Slug
-  const handleAutoGenerateSlugAndCode = (title: string, domain: string) => {
+  // Helper for Auto-Generating Code & Slug (Only for new conferences; existing slugs are permanent)
+  const handleAutoGenerateSlugAndCode = (title: string, domain?: string) => {
+    if (isEditing) {
+      const year = new Date().getFullYear();
+      const shortDomain = (domain || formData.domain || 'SCI').substring(0, 3).toUpperCase() || 'SCI';
+      const code = `SCINS-${shortDomain}-${year}`;
+      setFormData(prev => ({
+        ...prev,
+        conference_code: code
+      }));
+      return;
+    }
+
     const slug = title
       .toLowerCase()
       .replace(/[^a-z0-9\s-]/g, '')
+      .trim()
       .replace(/\s+/g, '-')
       .substring(0, 60);
 
     const year = new Date().getFullYear();
-    const shortDomain = domain.substring(0, 3).toUpperCase() || 'SCI';
+    const shortDomain = (domain || formData.domain || 'SCI').substring(0, 3).toUpperCase() || 'SCI';
     const code = `SCINS-${shortDomain}-${year}`;
 
     setFormData(prev => ({
@@ -934,34 +782,95 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
       const exists = (prev.committee || []).some(m => m.id === saved.id);
       let updated: CommitteeMember[];
       if (exists) {
-        updated = (prev.committee || []).map(m => m.id === saved.id ? saved : m);
+        // Editing an existing member preserves their existing display order
+        updated = (prev.committee || []).map(m =>
+          m.id === saved.id ? { ...saved, display_order: m.display_order ?? saved.display_order } : m
+        );
       } else {
         const nextId = saved.id || (Math.max(...(prev.committee || []).map(m => m.id), 0) + 1);
-        updated = [...(prev.committee || []), { ...saved, id: nextId }];
+        const maxOrder = (prev.committee || []).length > 0
+          ? Math.max(...(prev.committee || []).map(m => m.display_order || 0))
+          : 0;
+        updated = [...(prev.committee || []), { ...saved, id: nextId, display_order: maxOrder + 1 }];
       }
       return { ...prev, committee: updated };
     });
   };
 
-  const handleMoveCommitteeMember = (index: number, direction: 'up' | 'down') => {
-    setFormData(prev => {
-      const list = [...(prev.committee || [])];
-      const targetIndex = direction === 'up' ? index - 1 : index + 1;
-      if (targetIndex < 0 || targetIndex >= list.length) return prev;
-      const temp = list[index];
-      list[index] = list[targetIndex];
-      list[targetIndex] = temp;
-      const reordered = list.map((m, idx) => ({ ...m, display_order: idx + 1 }));
-      return { ...prev, committee: reordered };
-    });
+  const handleDropCommitteeMember = async (targetOriginalIndex: number) => {
+    if (draggedCommitteeIndex === null || draggedCommitteeIndex === targetOriginalIndex) {
+      setDraggedCommitteeIndex(null);
+      setDragOverCommitteeIndex(null);
+      return;
+    }
+
+    const list = [...(formData.committee || [])];
+    const [moved] = list.splice(draggedCommitteeIndex, 1);
+    list.splice(targetOriginalIndex, 0, moved);
+
+    const reordered = list.map((m, idx) => ({ ...m, display_order: idx + 1 }));
+    setFormData(prev => ({ ...prev, committee: reordered }));
+    setDraggedCommitteeIndex(null);
+    setDragOverCommitteeIndex(null);
+
+    // Automatically persist the new display order to MySQL & in-memory cache
+    if (initialConference?.id) {
+      try {
+        await api.reorderCommitteeMembers(
+          reordered.map(m => ({
+            id: m.id,
+            display_order: m.display_order,
+            conference_id: initialConference.id
+          }))
+        );
+      } catch (err) {
+        console.error('Failed to auto-save committee order:', err);
+      }
+    }
+  };
+
+  const handleMoveCommitteeMember = async (index: number, direction: 'up' | 'down') => {
+    const list = [...(formData.committee || [])];
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= list.length) return;
+    const temp = list[index];
+    list[index] = list[targetIndex];
+    list[targetIndex] = temp;
+    const reordered = list.map((m, idx) => ({ ...m, display_order: idx + 1 }));
+    setFormData(prev => ({ ...prev, committee: reordered }));
+
+    // Automatically persist to database if editing existing conference
+    if (initialConference?.id) {
+      try {
+        await api.reorderCommitteeMembers(
+          reordered.map(m => ({
+            id: m.id,
+            display_order: m.display_order,
+            conference_id: initialConference.id
+          }))
+        );
+      } catch (err) {
+        console.error('Failed to auto-save committee order:', err);
+      }
+    }
   };
 
   const handleConfirmDeleteCommitteeMember = () => {
     if (deletingCommitteeMemberId === null) return;
-    setFormData(prev => ({
-      ...prev,
-      committee: (prev.committee || []).filter(m => m.id !== deletingCommitteeMemberId).map((m, idx) => ({ ...m, display_order: idx + 1 }))
-    }));
+    setFormData(prev => {
+      const filtered = (prev.committee || []).filter(m => m.id !== deletingCommitteeMemberId);
+      const reordered = filtered.map((m, idx) => ({ ...m, display_order: idx + 1 }));
+      if (initialConference?.id) {
+        api.reorderCommitteeMembers(
+          reordered.map(m => ({
+            id: m.id,
+            display_order: m.display_order,
+            conference_id: initialConference.id
+          }))
+        ).catch(() => {});
+      }
+      return { ...prev, committee: reordered };
+    });
     setDeletingCommitteeMemberId(null);
   };
 
@@ -1154,6 +1063,16 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
           industry_price: num,
           tier2_price: updated[idx].tier2_price ?? Math.round((early + num) / 2)
         };
+        // Also update matching currency price entry
+        if (Array.isArray(updated[idx].currency_prices)) {
+          const catCurr = updated[idx].currency || 'USD';
+          patch.currency_prices = updated[idx].currency_prices.map(cp => {
+            if (cp.currency.toUpperCase() === catCurr.toUpperCase()) {
+              return { ...cp, price: num, tier3_price: num };
+            }
+            return cp;
+          });
+        }
       } else if (field === 'early_bird_price' || field === 'early_bird_fee' || field === 'tier1_price') {
         const num = Number(value);
         const std = Number(updated[idx].tier3_price ?? updated[idx].price ?? updated[idx].standard_fee ?? 0);
@@ -1165,42 +1084,70 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
           academic_price: num,
           tier2_price: updated[idx].tier2_price ?? Math.round((num + std) / 2)
         };
+        // Also update matching currency price entry
+        if (Array.isArray(updated[idx].currency_prices)) {
+          const catCurr = updated[idx].currency || 'USD';
+          patch.currency_prices = updated[idx].currency_prices.map(cp => {
+            if (cp.currency.toUpperCase() === catCurr.toUpperCase()) {
+              return { ...cp, early_bird_price: num, tier1_price: num };
+            }
+            return cp;
+          });
+        }
       } else if (field === 'tier2_price') {
         const num = Number(value);
         patch = {
           ...patch,
           tier2_price: num
         };
+        if (Array.isArray(updated[idx].currency_prices)) {
+          const catCurr = updated[idx].currency || 'USD';
+          patch.currency_prices = updated[idx].currency_prices.map(cp => {
+            if (cp.currency.toUpperCase() === catCurr.toUpperCase()) {
+              return { ...cp, tier2_price: num };
+            }
+            return cp;
+          });
+        }
       }
       updated[idx] = { ...updated[idx], ...patch };
       return { ...prev, categories: updated };
     });
   };
 
-  const handleAddCategory = () => {
+  const handleAddCategory = (confIdOverride?: number) => {
     const nextId = Math.max(...(formData.categories || []).map(c => c.id || 0), 0) + 1;
+    const targetConfId = confIdOverride || initialConference?.id || formData.id || 1;
+    const std = 800;
+    const eb = 650;
+    const t2 = 725;
     const newCat: RegistrationCategory = {
       id: nextId,
-      conference_id: initialConference?.id || 1,
-      code: `PASS-${nextId}`,
+      conference_id: targetConfId,
+      code: `PASS-${targetConfId}-${nextId}`,
       name: 'Industry & Corporate Delegate',
-      price: 999,
-      standard_fee: 999,
-      tier3_price: 999,
-      early_bird_price: 849,
-      early_bird_fee: 849,
-      tier1_price: 849,
-      tier2_price: 924,
+      price: std,
+      standard_fee: std,
+      tier3_price: std,
+      early_bird_price: eb,
+      early_bird_fee: eb,
+      tier1_price: eb,
+      tier2_price: t2,
       tier1_label: formData.tier1_name || 'Early Bird Price',
       tier2_label: formData.tier2_name || 'First Call Price',
       tier3_label: formData.tier3_name || 'Final Call Registration',
       currency: 'USD',
+      currency_prices: [
+        { currency: 'USD', price: std, early_bird_price: eb, tier1_price: eb, tier2_price: t2, tier3_price: std },
+        { currency: 'EUR', price: std, early_bird_price: eb, tier1_price: eb, tier2_price: t2, tier3_price: std },
+        { currency: 'GBP', price: std, early_bird_price: eb, tier1_price: eb, tier2_price: t2, tier3_price: std }
+      ],
       description: 'Standard attendee pass with full access to scientific sessions and exhibition.',
       payment_gateway_link: '',
       is_active: true,
       display_order: (formData.categories || []).length + 1,
       benefits: [
-        'Full access to all 20 scientific breakout tracks & exhibition',
+        'Full access to all scientific breakout tracks & exhibition',
         'Official Scopus-indexed congress proceedings volume',
         'Buffet networking luncheons & coffee breaks',
         'Formal Certificate of Participation'
@@ -1218,6 +1165,103 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
       ...prev,
       categories: (prev.categories || []).filter(c => c.id !== id)
     }));
+  };
+
+  // Step 12: Multi-Currency Pricing Handlers
+  const handleAddCurrencyPrice = (catIdx: number) => {
+    setFormData(prev => {
+      const updated = [...(prev.categories || [])];
+      const targetCat = updated[catIdx];
+      if (!targetCat) return prev;
+
+      const existingCurrs = new Set((targetCat.currency_prices || []).map(cp => cp.currency.toUpperCase()));
+      const availableCurrs = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR', 'CHF', 'SGD'].filter(c => !existingCurrs.has(c));
+      const nextCurr = availableCurrs[0] || 'USD';
+
+      const std = Number(targetCat.tier3_price ?? targetCat.price ?? 799);
+      const eb = Number(targetCat.tier1_price ?? targetCat.early_bird_price ?? (std > 100 ? std - 100 : std));
+      const t2 = Number(targetCat.tier2_price ?? Math.round((eb + std) / 2));
+
+      const newEntry: CurrencyPriceEntry = {
+        currency: nextCurr,
+        price: std,
+        early_bird_price: eb,
+        tier1_price: eb,
+        tier2_price: t2,
+        tier3_price: std
+      };
+
+      const newCurrencyPrices = [...(targetCat.currency_prices || []), newEntry];
+      updated[catIdx] = {
+        ...targetCat,
+        currency_prices: newCurrencyPrices
+      };
+      return { ...prev, categories: updated };
+    });
+  };
+
+  const handleUpdateCurrencyPrice = (catIdx: number, priceIdx: number, field: keyof CurrencyPriceEntry, value: any) => {
+    setFormData(prev => {
+      const updated = [...(prev.categories || [])];
+      const targetCat = updated[catIdx];
+      if (!targetCat || !targetCat.currency_prices || !targetCat.currency_prices[priceIdx]) return prev;
+
+      const updatedCurrencyPrices = [...targetCat.currency_prices];
+      const currentEntry = { ...updatedCurrencyPrices[priceIdx] };
+
+      if (field === 'currency') {
+        currentEntry.currency = String(value).toUpperCase().trim();
+      } else if (field === 'price' || field === 'tier3_price') {
+        const num = Math.max(0, Number(value) || 0);
+        currentEntry.price = num;
+        currentEntry.tier3_price = num;
+        if (targetCat.currency === currentEntry.currency) {
+          targetCat.price = num;
+          targetCat.standard_fee = num;
+          targetCat.tier3_price = num;
+        }
+      } else if (field === 'early_bird_price' || field === 'tier1_price') {
+        const num = Math.max(0, Number(value) || 0);
+        currentEntry.early_bird_price = num;
+        currentEntry.tier1_price = num;
+        if (targetCat.currency === currentEntry.currency) {
+          targetCat.early_bird_price = num;
+          targetCat.early_bird_fee = num;
+          targetCat.tier1_price = num;
+        }
+      } else if (field === 'tier2_price') {
+        const num = Math.max(0, Number(value) || 0);
+        currentEntry.tier2_price = num;
+        if (targetCat.currency === currentEntry.currency) {
+          targetCat.tier2_price = num;
+        }
+      }
+
+      updatedCurrencyPrices[priceIdx] = currentEntry;
+      updated[catIdx] = {
+        ...targetCat,
+        currency_prices: updatedCurrencyPrices
+      };
+      return { ...prev, categories: updated };
+    });
+  };
+
+  const handleRemoveCurrencyPrice = (catIdx: number, priceIdx: number) => {
+    setFormData(prev => {
+      const updated = [...(prev.categories || [])];
+      const targetCat = updated[catIdx];
+      if (!targetCat || !targetCat.currency_prices) return prev;
+      if (targetCat.currency_prices.length <= 1) {
+        alert('Every package must have at least one currency price configured.');
+        return prev;
+      }
+      const updatedCurrencyPrices = targetCat.currency_prices.filter((_, idx) => idx !== priceIdx);
+      updated[catIdx] = {
+        ...targetCat,
+        currency_prices: updatedCurrencyPrices
+      };
+      return { ...prev, categories: updated };
+    });
   };
 
   // Step 13: Sponsor Add / Remove Handlers
@@ -1281,11 +1325,12 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
   // Validation Logic per Step
   const stepValidation = useMemo(() => {
+    const effectiveSlug = (isEditing && initialConference?.slug ? initialConference.slug : formData.slug)?.trim() || '';
     const checks = {
-      1: formData.title.trim().length >= 5 && formData.conference_code.trim().length >= 3,
+      1: formData.title.trim().length >= 5 && formData.conference_code.trim().length >= 3 && (formData.status !== 'published' || isValidSlug(effectiveSlug)),
       2: Boolean(formData.city && formData.country && formData.start_date && formData.end_date),
-      3: Boolean(formData.abstract_deadline && formData.early_bird_deadline && formData.registration_deadline),
-      4: Boolean(formData.mode && formData.status),
+      3: true,
+      4: Boolean(formData.mode),
       5: Boolean(
         formData.hero_image &&
         formData.hero_image.trim().length > 0 &&
@@ -1297,9 +1342,9 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
         )
       ),
       6: formData.description.trim().length >= 20,
-      7: Boolean(formData.welcome_message.trim().length >= 10 && formData.welcome_speaker_name.trim()),
+      7: true,
       8: Boolean(formData.meta_title.trim() && formData.meta_description.trim()),
-      9: formData.committee.length >= 1,
+      9: true,
       10: formData.speakers.length >= 1,
       11: true, // Step 11: Scientific Tracks are dynamic (admin can configure any number of tracks)
       12: Boolean(
@@ -1440,7 +1485,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
       meta_title: prev.meta_title || `${autoTitle} | Official Congress Portal`,
       meta_description: prev.meta_description || 'Official registration and abstract submission portal for the premier scientific congress organized by SCINS Media.',
       keywords: prev.keywords || 'scientific congress, research conference, scopus indexed, academic symposium, biotechnology',
-      committee: prev.committee && prev.committee.length > 0 ? prev.committee : [...COMMITTEE_MEMBERS],
+      committee: prev.committee || [],
       sponsors: prev.sponsors && prev.sponsors.length > 0 ? prev.sponsors : [...SPONSORS],
       media_partners: prev.media_partners && prev.media_partners.length > 0 ? prev.media_partners : [...MEDIA_PARTNERS.slice(0, 4)],
       categories: prev.categories && prev.categories.length > 0 ? prev.categories : [...REGISTRATION_CATEGORIES],
@@ -1474,8 +1519,33 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
       const safeTitle = formData.title?.trim() || `Scientific Congress ${year + 1}`;
       const safeBadge = formData.featured_badge?.trim() || formData.short_title?.trim() || 'FEATURED';
       const safeShortTitle = safeBadge;
-      const safeSlug = formData.slug?.trim() || safeTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      // Permanent URL Slug: Keep slug permanently unchanged once created. Never regenerate or overwrite during edits.
+      const safeSlug = (isEditing && initialConference?.slug)
+        ? initialConference.slug
+        : (formData.slug?.trim() || safeTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''));
       const safeCode = formData.conference_code?.trim() || `SCINS-CONF-${year}-${Math.floor(100 + Math.random() * 900)}`;
+
+      // Require a valid, unique URL slug before allowing a conference to be published live:
+      if (formData.status === 'published') {
+        if (!isValidSlug(safeSlug)) {
+          setIsSubmitting(false);
+          setFormData(prev => ({ ...prev, status: 'draft' }));
+          setCurrentStep(1);
+          alert('Publishing Blocked: A valid URL Identifier (Slug) is required before publishing a conference live. URLs must contain only lowercase letters, numbers, and hyphens (minimum 3 characters). The conference has been kept in Draft mode until corrected.');
+          return;
+        }
+
+        const isSlugDuplicate = existingConferences.some(
+          c => c.id !== initialConference?.id && c.slug?.toLowerCase() === safeSlug.toLowerCase()
+        );
+        if (isSlugDuplicate) {
+          setIsSubmitting(false);
+          setFormData(prev => ({ ...prev, status: 'draft' }));
+          setCurrentStep(1);
+          alert(`Publishing Blocked: The URL Identifier (Slug) "${safeSlug}" is already in use by another conference. Every conference must have a unique URL before going live. The conference has been kept in Draft mode until corrected.`);
+          return;
+        }
+      }
 
       // Safe categories with normalized deadlines and 3-tier rates
       const safeCategories = (formData.categories && formData.categories.length > 0
@@ -1506,10 +1576,8 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
           };
         });
 
-      // Safe committee
-      const safeCommittee = (formData.committee && formData.committee.length > 0)
-        ? formData.committee
-        : COMMITTEE_MEMBERS;
+      // Safe committee - strictly persist admin additions, edits, and deletions without restoring default data
+      const safeCommittee = formData.committee || [];
 
       // Safe sessions: persist only the tracks the admin actually created with normalized dates
       const safeSessions = (formData.sessions && formData.sessions.length > 0
@@ -1555,17 +1623,17 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
         domain: formData.domain || 'Biotechnology',
         city: formData.city || 'Paris',
         country: formData.country || 'France',
-        venue: formData.venue || 'Paris Convention Centre',
-        venue_address: formData.venue_address || '2 Place de la Porte Maillot, 75017 Paris, France',
+        venue: formData.venue || '',
+        venue_address: formData.venue_address || '',
         venue_photo: formData.venue_photo || '',
         venue_maps_url: formData.venue_maps_url || '',
         venue_description: formData.venue_description || '',
         timezone: formData.timezone || 'Europe/Paris (UTC+2)',
         start_date: toDateInputValue(formData.start_date || `${year + 1}-06-15`),
         end_date: toDateInputValue(formData.end_date || `${year + 1}-06-17`),
-        abstract_deadline: toDateInputValue(formData.abstract_deadline || `${year + 1}-04-01`),
-        early_bird_deadline: toDateInputValue(formData.early_bird_deadline || formData.tier1_end_date || `${year + 1}-03-15`),
-        registration_deadline: toDateInputValue(formData.registration_deadline || formData.tier3_end_date || `${year + 1}-05-20`),
+        abstract_deadline: toDateInputValue(formData.abstract_deadline) || '',
+        early_bird_deadline: toDateInputValue(formData.early_bird_deadline || formData.tier1_end_date) || '',
+        registration_deadline: toDateInputValue(formData.registration_deadline || formData.tier3_end_date) || '',
         tier1_name: formData.tier1_name || 'Early Bird Price',
         tier1_start_date: toDateInputValue(formData.tier1_start_date) || undefined,
         tier1_end_date: toDateInputValue(formData.tier1_end_date || formData.early_bird_deadline) || undefined,
@@ -1583,20 +1651,20 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
         flyer_url: formData.flyer_url || '',
         sample_abstract_url: formData.sample_abstract_url || '',
         featured_badge: safeBadge,
-        welcome_heading: formData.welcome_heading || 'Message from the General Chair',
-        welcome_message: formData.welcome_message || 'Welcome to this premier global scientific gathering fostering cross-border research excellence.',
-        welcome_speaker_name: formData.welcome_speaker_name || 'Prof. Henriette Dubois, Ph.D.',
-        welcome_speaker_role: formData.welcome_speaker_role || 'Conference Chair',
-        welcome_speaker_title: formData.welcome_speaker_title || 'Research Director, Sorbonne Université / CNRS',
-        welcome_speaker_image: formData.welcome_speaker_image || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80',
-        welcome_footer_text: formData.welcome_footer_text || 'Join us to collaborate, innovate, and drive scientific excellence forward.',
-        exhibitor_heading: formData.exhibitor_heading || 'Global Industry Leaders & Technology Showcase',
-        exhibitor_speaker_name: formData.exhibitor_speaker_name || 'Confirmed Industry Exhibitors',
-        exhibitor_speaker_role: formData.exhibitor_speaker_role || 'Platinum & Gold Partners',
-        exhibitor_speaker_title: formData.exhibitor_speaker_title || 'Main Exhibition Hall & Innovation Pavilions',
-        exhibitor_image: formData.exhibitor_image || 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?auto=format&fit=crop&w=500&q=80',
-        exhibitor_message: formData.exhibitor_message || 'Explore breakthrough technologies and connect with commercial partners.',
-        exhibitor_footer_text: formData.exhibitor_footer_text || 'Live demonstrations scheduled throughout the congress.',
+        welcome_heading: formData.welcome_heading || '',
+        welcome_message: formData.welcome_message || '',
+        welcome_speaker_name: formData.welcome_speaker_name || '',
+        welcome_speaker_role: formData.welcome_speaker_role || '',
+        welcome_speaker_title: formData.welcome_speaker_title || '',
+        welcome_speaker_image: formData.welcome_speaker_image || '',
+        welcome_footer_text: formData.welcome_footer_text || '',
+        exhibitor_heading: formData.exhibitor_heading || '',
+        exhibitor_speaker_name: formData.exhibitor_speaker_name || '',
+        exhibitor_speaker_role: formData.exhibitor_speaker_role || '',
+        exhibitor_speaker_title: formData.exhibitor_speaker_title || '',
+        exhibitor_image: formData.exhibitor_image || '',
+        exhibitor_message: formData.exhibitor_message || '',
+        exhibitor_footer_text: formData.exhibitor_footer_text || '',
         meta_title: formData.meta_title || `${safeTitle} | Official Congress Portal`,
         meta_description: formData.meta_description || 'International scientific congress portal with full abstracts, program schedule, and delegate registration.',
         keywords: formData.keywords || 'scientific congress, conference, scopus indexed, proceedings',
@@ -1608,18 +1676,18 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
         journal_name: formData.journal_name || '',
         journal_issn: formData.journal_issn || '',
         journal_logo_url: formData.journal_logo_url || '',
-        hotel_name: formData.hotel_name || 'Official Partner 4-Star Congress Hotel',
-        accommodation_price_per_day: Number(formData.accommodation_price_per_day) || 120,
-        support_email: formData.support_email || 'scinsmedia@gmail.com',
-        support_phone: formData.support_phone || '+1 (415) 800-3490',
-        support_label: formData.support_label || 'Secretariat Desk',
-        support_turnaround: formData.support_turnaround || 'Typical response turnaround is within 24 hours on business days.',
-        secretariat_section_title: formData.secretariat_section_title || 'Contact Congress Secretariat',
-        secretariat_section_description: formData.secretariat_section_description || 'Have questions regarding registration, abstract acceptance, visa invitation letters, or exhibition opportunities? Submit your inquiry directly to the organizing committee.',
-        secretariat_association_title: formData.secretariat_association_title || 'Conference Association',
-        secretariat_conference_name: formData.secretariat_conference_name || formData.title || '',
-        secretariat_dates: formData.secretariat_dates || (formData.start_date && formData.end_date ? `${formData.start_date} – ${formData.end_date}` : formData.start_date || ''),
-        secretariat_location: formData.secretariat_location || (formData.city && formData.country ? `${formData.city}, ${formData.country}` : formData.city || formData.country || ''),
+        hotel_name: formData.hotel_name || '',
+        accommodation_price_per_day: Number(formData.accommodation_price_per_day) || 0,
+        support_email: formData.support_email || '',
+        support_phone: formData.support_phone || '',
+        support_label: formData.support_label || '',
+        support_turnaround: formData.support_turnaround || '',
+        secretariat_section_title: formData.secretariat_section_title || '',
+        secretariat_section_description: formData.secretariat_section_description || '',
+        secretariat_association_title: formData.secretariat_association_title || '',
+        secretariat_conference_name: formData.secretariat_conference_name || '',
+        secretariat_dates: formData.secretariat_dates || '',
+        secretariat_location: formData.secretariat_location || '',
         committee_heading: formData.committee_heading || 'Organizing Committee & Chairs',
         committee_description: formData.committee_description || 'Distinguished scholars and experts guiding the scientific program and conference vision',
         speakers_badge: formData.speakers_badge || 'Distinguished Lineup',
@@ -1762,38 +1830,6 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
             <span>Live Preview</span>
           </button>
 
-          <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-2xl border border-slate-200">
-            <button
-              onClick={() => setPreviewDevice('desktop')}
-              className={`p-2 rounded-xl text-xs flex items-center space-x-1 font-semibold transition-all ${
-                previewDevice === 'desktop' ? 'bg-white text-teal-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="Desktop Live Preview"
-            >
-              <Monitor className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Desktop</span>
-            </button>
-            <button
-              onClick={() => setPreviewDevice('tablet')}
-              className={`p-2 rounded-xl text-xs flex items-center space-x-1 font-semibold transition-all ${
-                previewDevice === 'tablet' ? 'bg-white text-teal-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="Tablet Live Preview"
-            >
-              <Tablet className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Tablet</span>
-            </button>
-            <button
-              onClick={() => setPreviewDevice('mobile')}
-              className={`p-2 rounded-xl text-xs flex items-center space-x-1 font-semibold transition-all ${
-                previewDevice === 'mobile' ? 'bg-white text-teal-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="Mobile Live Preview"
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Mobile</span>
-            </button>
-          </div>
 
           <button
             onClick={handleExportJSON}
@@ -1887,10 +1923,8 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
         </button>
       </div>
 
-      {/* Main Grid: Left Stage (Form Controls) + Right Stage (Live Device Mockup) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Form Area (7 Cols) */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 p-6 sm:p-8 rounded-3xl shadow-xs space-y-6">
+      {/* Main Form Area */}
+      <div className="bg-white border border-slate-200 p-6 sm:p-8 rounded-3xl shadow-xs space-y-6">
           {/* ========================================================================= */}
           {/* STEP 1: Core Identification & Codes */}
           {/* ========================================================================= */}
@@ -1917,8 +1951,22 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                   type="text"
                   value={formData.title}
                   onChange={e => {
-                    setFormData({ ...formData, title: e.target.value });
-                    handleAutoGenerateSlugAndCode(e.target.value, formData.domain);
+                    const newTitle = e.target.value;
+                    if (!isEditing) {
+                      const autoSlug = newTitle
+                        .toLowerCase()
+                        .replace(/[^a-z0-9\s-]/g, '')
+                        .trim()
+                        .replace(/\s+/g, '-')
+                        .substring(0, 60);
+                      setFormData(prev => ({
+                        ...prev,
+                        title: newTitle,
+                        slug: autoSlug
+                      }));
+                    } else {
+                      setFormData(prev => ({ ...prev, title: newTitle }));
+                    }
                   }}
                   placeholder="e.g. 2nd World Congress on Biopolymers & Bioplastics"
                   className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-medium focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
@@ -1926,10 +1974,10 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                 <p className="text-[11px] text-slate-400 mt-1">Official scholarly title rendered on publications, certificates, and badges.</p>
               </div>
 
-              {/* Featured Ribbon Badge & Conference Code */}
+              {/* Conferences Short Name & Conference Code */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Featured Ribbon Badge</label>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">Conferences Short Name</label>
                   <input
                     type="text"
                     value={formData.featured_badge || formData.short_title || ''}
@@ -1937,7 +1985,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                     placeholder="e.g. FEATURED, UPCOMING, or QUANTUM 2026"
                     className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
                   />
-                  <p className="text-[11px] text-slate-400 mt-1">Short badge displayed on conference cards and hero banner.</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Short name displayed on conference cards and hero banner.</p>
                 </div>
 
                 <div>
@@ -1956,7 +2004,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                       type="button"
                       onClick={() => handleAutoGenerateSlugAndCode(formData.title, formData.domain)}
                       className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-teal-700"
-                      title="Regenerate Code"
+                      title={isEditing ? "Regenerate Code" : "Regenerate Slug & Code"}
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                     </button>
@@ -1964,50 +2012,61 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                 </div>
               </div>
 
-              {/* Domain, URL Slug & Listing Priority */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Scientific Discipline / Domain</label>
-                  <select
-                    value={formData.domain}
-                    onChange={e => {
-                      setFormData({ ...formData, domain: e.target.value });
-                      handleAutoGenerateSlugAndCode(formData.title, e.target.value);
-                    }}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-medium focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-                  >
-                    {SCIENTIFIC_DOMAINS.map(d => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
+              {/* URL Identifier (Slug) */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-slate-800">
+                    URL Identifier (Slug) <span className="text-red-500">*</span>
+                  </label>
+                  {isEditing && (
+                    <span className="inline-flex items-center space-x-1 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                      <Lock className="w-3 h-3 text-amber-700" />
+                      <span>Permanent URL (Locked)</span>
+                    </span>
+                  )}
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">URL Identifier (Slug)</label>
+                <div className="relative">
                   <input
                     type="text"
                     value={formData.slug}
-                    onChange={e => setFormData({ ...formData, slug: e.target.value })}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-700 font-mono focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
+                    readOnly={isEditing}
+                    disabled={isEditing}
+                    onChange={e => {
+                      if (!isEditing) {
+                        const sanitized = e.target.value
+                          .toLowerCase()
+                          .replace(/[^a-z0-9-]/g, '')
+                          .replace(/-+/g, '-');
+                        setFormData({ ...formData, slug: sanitized });
+                      }
+                    }}
+                    placeholder="e.g. quantum-computing-2026"
+                    className={`w-full border rounded-xl px-3.5 py-2.5 text-xs font-mono transition-all ${
+                      isEditing
+                        ? 'bg-slate-100 text-slate-600 border-slate-200 cursor-not-allowed select-all'
+                        : 'bg-white border-slate-300 text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600'
+                    }`}
                   />
+                  {isEditing && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                      <Lock className="w-3.5 h-3.5 text-slate-500" />
+                    </div>
+                  )}
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Listing Priority / Order</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={formData.display_order ?? 1}
-                    onChange={e => setFormData({ ...formData, display_order: Number(e.target.value) || 1 })}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-bold focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-                  />
-                  <p className="text-[10px] text-slate-400 mt-1">Order on public list (lower = first).</p>
-                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {isEditing
+                    ? 'Permanent URL: This slug is permanently locked to preserve incoming links, search indexing, and citations.'
+                    : `Public URL path: https://scinsmedia.com/conferences/${formData.slug || 'your-slug'} (automatically generated from title, lowercase letters, numbers, and hyphens).`}
+                </p>
+                {formData.status === 'published' && !isValidSlug(formData.slug) && (
+                  <p className="text-[11px] text-red-600 font-semibold mt-1 flex items-center space-x-1">
+                    <AlertCircle className="w-3 h-3 shrink-0" />
+                    <span>A valid URL slug (minimum 3 characters, lowercase letters, numbers, and hyphens) is required to publish live.</span>
+                  </p>
+                )}
               </div>
 
-              {/* Academic Theme & Tagline */}
+              {/* Academic Theme */}
               <div>
                 <label className="block text-xs font-bold text-slate-800 mb-1">Congress Academic Theme</label>
                 <input
@@ -2015,17 +2074,6 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                   value={formData.theme}
                   onChange={e => setFormData({ ...formData, theme: e.target.value })}
                   placeholder="e.g. Towards Biopolymers: Catalyzing Macromolecular Innovation for a Circular World"
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">Global Tagline</label>
-                <input
-                  type="text"
-                  value={formData.tagline}
-                  onChange={e => setFormData({ ...formData, tagline: e.target.value })}
-                  placeholder="e.g. Pioneering Sustainable Macromolecular Solutions for a Circular Future"
                   className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
                 />
               </div>
@@ -2040,47 +2088,13 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 font-display">
-                    Step 2: Dates, Venue & Geographical Location
+                    Step 2: Dates, Host City & Geographical Location
                   </h3>
-                  <p className="text-xs text-slate-500">Specify host convention center, city, country, and academic schedule dates.</p>
+                  <p className="text-xs text-slate-500">Specify host city, country, and academic schedule dates.</p>
                 </div>
                 <span className="text-xs font-mono font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
                   {formData.city || 'Global'}, {formData.country || 'International'}
                 </span>
-              </div>
-
-              {/* Popular Venue Presets */}
-              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl space-y-2">
-                <div className="text-xs font-semibold text-slate-700 flex items-center space-x-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-teal-700" />
-                  <span>1-Click Popular Convention Center Presets:</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {VENUE_PRESETS.map(vp => (
-                    <button
-                      key={vp.city}
-                      type="button"
-                      onClick={() => {
-                        setFormData({
-                          ...formData,
-                          city: vp.city,
-                          country: vp.country,
-                          venue: vp.venue,
-                          venue_address: vp.address,
-                          timezone: vp.timezone
-                        });
-                      }}
-                      className={`p-2 rounded-xl text-left border text-xs transition-all ${
-                        formData.city === vp.city
-                          ? 'bg-teal-50 border-teal-500 text-teal-900 font-bold shadow-2xs'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <div className="font-bold">{vp.city}</div>
-                      <div className="text-[10px] text-slate-500 truncate">{vp.country}</div>
-                    </button>
-                  ))}
-                </div>
               </div>
 
               {/* Start Date & End Date */}
@@ -2138,42 +2152,6 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                   />
                 </div>
               </div>
-
-              {/* Convention Center & Address */}
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  Convention Center / Venue Name <span className="text-slate-400 font-normal text-[11px]">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.venue}
-                  onChange={e => setFormData({ ...formData, venue: e.target.value })}
-                  placeholder="e.g. Boston Convention & Exhibition Center"
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">Full Venue Address & Postal Code</label>
-                <input
-                  type="text"
-                  value={formData.venue_address}
-                  onChange={e => setFormData({ ...formData, venue_address: e.target.value })}
-                  placeholder="e.g. 415 Summer St, Boston, MA 02210, United States"
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">Timezone</label>
-                <input
-                  type="text"
-                  value={formData.timezone}
-                  onChange={e => setFormData({ ...formData, timezone: e.target.value })}
-                  placeholder="e.g. America/New_York (UTC-4)"
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-                />
-              </div>
             </div>
           )}
 
@@ -2197,7 +2175,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    Abstract Submission Deadline <span className="text-red-500">*</span>
+                    Abstract Submission Deadline
                   </label>
                   <input
                     type="date"
@@ -2210,7 +2188,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
                 <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    Early Bird Discount Deadline <span className="text-red-500">*</span>
+                    Early Bird Discount Deadline
                   </label>
                   <input
                     type="date"
@@ -2223,7 +2201,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
                 <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    Registration Cutoff Deadline <span className="text-red-500">*</span>
+                    Registration Cutoff Deadline
                   </label>
                   <input
                     type="date"
@@ -2234,49 +2212,20 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                   <p className="text-[10px] text-slate-500 mt-1">Standard registration close.</p>
                 </div>
               </div>
-
-              {/* Toggles */}
-              <div className="space-y-3 pt-2">
-                <label className="flex items-center justify-between p-3.5 bg-white border border-slate-200 rounded-2xl cursor-pointer hover:bg-slate-50 transition-colors">
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">Accept Late-Breaking Abstracts</div>
-                    <div className="text-[11px] text-slate-500">Allow researchers to submit preliminary high-impact clinical/lab results after main deadline.</div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={formData.accept_late_breaking}
-                    onChange={e => setFormData({ ...formData, accept_late_breaking: e.target.checked })}
-                    className="w-4 h-4 text-teal-600 rounded border-slate-300 focus:ring-teal-500"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between p-3.5 bg-white border border-slate-200 rounded-2xl cursor-pointer hover:bg-slate-50 transition-colors">
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">Continuous Medical Education (CME / CPD) Accreditation</div>
-                    <div className="text-[11px] text-slate-500">Accredit attending delegates with up to 18.5 verified CME / CPD credit transcripts.</div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={formData.cme_credits_eligible}
-                    onChange={e => setFormData({ ...formData, cme_credits_eligible: e.target.checked })}
-                    className="w-4 h-4 text-teal-600 rounded border-slate-300 focus:ring-teal-500"
-                  />
-                </label>
-              </div>
             </div>
           )}
 
           {/* ========================================================================= */}
-          {/* STEP 4: Format & Status */}
+          {/* STEP 4: Format & Mode */}
           {/* ========================================================================= */}
           {currentStep === 4 && (
             <div className="space-y-5 animate-in fade-in duration-200">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 font-display">
-                    Step 4: Format, Mode & Publication Status
+                    Step 4: Conference Format & Execution Mode
                   </h3>
-                  <p className="text-xs text-slate-500">Select physical vs hybrid execution, language settings, and live database visibility.</p>
+                  <p className="text-xs text-slate-500">Select in-person, hybrid, or virtual execution mode for this conference.</p>
                 </div>
               </div>
 
@@ -2306,43 +2255,6 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                       <div className="text-[10px] text-slate-500 mt-1">{m.desc}</div>
                     </button>
                   ))}
-                </div>
-              </div>
-
-              {/* Database Publication Status */}
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">Database Publication Status</label>
-                <select
-                  value={formData.status}
-                  onChange={e => setFormData({ ...formData, status: e.target.value as ConferenceStatus })}
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-semibold focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-                >
-                  <option value="published">Published (Live to Global Network)</option>
-                  <option value="draft">Draft (Internal Review Only)</option>
-                  <option value="archived">Archived (Past Edition)</option>
-                </select>
-              </div>
-
-              {/* Language & Max Attendees */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Working Language(s)</label>
-                  <input
-                    type="text"
-                    value={formData.primary_language}
-                    onChange={e => setFormData({ ...formData, primary_language: e.target.value })}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Maximum Expected Delegate Capacity</label>
-                  <input
-                    type="number"
-                    value={formData.max_attendees}
-                    onChange={e => setFormData({ ...formData, max_attendees: Number(e.target.value) })}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-                  />
                 </div>
               </div>
             </div>
@@ -2423,34 +2335,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                 )}
               </div>
 
-              {/* 2. Curated Scientific Hero Presets */}
-              <div className="space-y-2">
-                <div className="text-xs font-semibold text-slate-700 flex items-center space-x-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-teal-700" />
-                  <span>Or Choose 1-Click High-Resolution Scientific Preset:</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {HERO_PRESETS.map(hp => (
-                    <button
-                      key={hp.name}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, hero_image: hp.url })}
-                      className={`group relative rounded-xl overflow-hidden border text-left transition-all ${
-                        formData.hero_image === hp.url
-                          ? 'ring-2 ring-teal-600 border-teal-600 shadow-md'
-                          : 'border-slate-200 hover:border-slate-400'
-                      }`}
-                    >
-                      <img src={hp.url} alt={hp.name} className="w-full h-16 object-cover group-hover:scale-105 transition-transform" />
-                      <div className="p-1.5 bg-white text-[10px] font-semibold text-slate-800 truncate">
-                        {hp.name}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* 3. Program Flow / Schedule Section Visual Banner */}
+              {/* 2. Program Flow / Schedule Section Visual Banner */}
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
                 <div className="flex items-center space-x-2">
                   <div className="w-6 h-6 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center">
@@ -2565,6 +2450,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                   rows={4}
                   value={formData.detailed_about || formData.description}
                   onChange={e => setFormData({ ...formData, detailed_about: e.target.value, description: e.target.value.slice(0, 160) })}
+                  placeholder="Provide an overview of the congress, topics covered, and scientific scope..."
                   className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-slate-900 leading-relaxed focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 font-sans"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">Rendered under the main heading on the public About Congress section.</p>
@@ -2678,7 +2564,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    Welcome Address Heading <span className="text-red-500">*</span>
+                    Welcome Address Heading
                   </label>
                   <input
                     type="text"
@@ -2693,7 +2579,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-800 mb-1">
-                      Chair / Speaker Full Name <span className="text-red-500">*</span>
+                      Chair / Speaker Full Name
                     </label>
                     <input
                       type="text"
@@ -2743,7 +2629,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                 {/* Welcome Message Text */}
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    Official Welcome Letter / Presidential Address <span className="text-red-500">*</span>
+                    Official Welcome Letter / Presidential Address
                   </label>
                   <textarea
                     rows={3}
@@ -2782,7 +2668,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    Exhibitors Section Heading <span className="text-red-500">*</span>
+                    Exhibitors Section Heading
                   </label>
                   <input
                     type="text"
@@ -2844,7 +2730,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                 {/* Exhibitor Message */}
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    Exhibitors Showcase Description <span className="text-red-500">*</span>
+                    Exhibitors Showcase Description
                   </label>
                   <textarea
                     rows={3}
@@ -2905,6 +2791,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                   type="text"
                   value={formData.meta_title}
                   onChange={e => setFormData({ ...formData, meta_title: e.target.value })}
+                  placeholder="e.g. International Congress on Advanced Materials 2026 | Boston, USA"
                   className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
                 />
               </div>
@@ -2917,6 +2804,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                   rows={2}
                   value={formData.meta_description}
                   onChange={e => setFormData({ ...formData, meta_description: e.target.value })}
+                  placeholder="e.g. Join leading researchers and scientists worldwide for cutting-edge sessions, keynotes, and poster presentations..."
                   className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs text-slate-900 leading-relaxed focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
                 />
               </div>
@@ -2946,7 +2834,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                     Step 9: Organizing Committee & Editorial Board
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Complete CMS control: edit every field, reorder members, manage categories, and upload portraits ({(formData.committee || []).length} members configured).
+                    Drag and drop members up or down to set display order. Updates save automatically to the database and reflect immediately on the conference page ({(formData.committee || []).length} members configured).
                   </p>
                 </div>
                 <button
@@ -3030,10 +2918,49 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                     return (
                       <div
                         key={mem.id}
-                        className="p-3.5 bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all"
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData('text/plain', String(originalIndex));
+                          setDraggedCommitteeIndex(originalIndex);
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverCommitteeIndex !== originalIndex) {
+                            setDragOverCommitteeIndex(originalIndex);
+                          }
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverCommitteeIndex === originalIndex) {
+                            setDragOverCommitteeIndex(null);
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          handleDropCommitteeMember(originalIndex);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedCommitteeIndex(null);
+                          setDragOverCommitteeIndex(null);
+                        }}
+                        className={`p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all cursor-move group ${
+                          draggedCommitteeIndex === originalIndex
+                            ? 'opacity-40 bg-slate-100 border-2 border-dashed border-slate-300'
+                            : dragOverCommitteeIndex === originalIndex
+                            ? 'bg-teal-50 border-2 border-teal-500 shadow-md ring-2 ring-teal-500/20'
+                            : 'bg-slate-50 border border-slate-200 hover:border-slate-300'
+                        }`}
                       >
                         {/* Member Identity & Details */}
-                        <div className="flex items-center space-x-3.5 min-w-0">
+                        <div className="flex items-center space-x-3 min-w-0">
+                          {/* Drag Grip Handle */}
+                          <div
+                            className="text-slate-400 group-hover:text-teal-700 cursor-grab active:cursor-grabbing p-1 -ml-1 transition-colors shrink-0"
+                            title="Drag to reorder member display order"
+                          >
+                            <GripVertical className="w-4 h-4" />
+                          </div>
+
                           <div className="relative shrink-0">
                             <img
                               src={mem.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'}
@@ -3739,8 +3666,19 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
               {/* Step 12 Summary / Validation Banner */}
               {(() => {
-                const dupeLinks = getDuplicateGatewayLinks(formData.categories || []);
-                const invalidCats = (formData.categories || []).filter(
+                const cats = formData.categories || [];
+                if (cats.length === 0) {
+                  return (
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between text-xs text-slate-600">
+                      <div className="flex items-center space-x-2">
+                        <Tag className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                        <span className="font-medium">No registration packages added yet. Click &quot;Add Package&quot; to configure pricing tiers.</span>
+                      </div>
+                    </div>
+                  );
+                }
+                const dupeLinks = getDuplicateGatewayLinks(cats);
+                const invalidCats = cats.filter(
                   c => !c.name?.trim() || Number(c.price || c.standard_fee) <= 0 || (c.payment_gateway_link && !isValidUrl(c.payment_gateway_link))
                 );
                 const hasIssues = invalidCats.length > 0 || dupeLinks.size > 0;
@@ -3750,7 +3688,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                       <div className="flex items-center space-x-2">
                         <CheckCircle2 className="w-4 h-4 text-teal-700 flex-shrink-0" />
                         <span className="font-medium">
-                          All <strong>{(formData.categories || []).length}</strong> registration packages are valid and configured.
+                          All <strong>{cats.length}</strong> registration packages are valid and configured.
                         </span>
                       </div>
                       <span className="text-[10px] font-bold uppercase tracking-wider bg-teal-200/80 text-teal-900 px-2 py-0.5 rounded-full">
@@ -3793,8 +3731,8 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                     type="number"
                     min="0"
                     step="5"
-                    value={formData.accommodation_price_per_day ?? 120}
-                    onChange={e => setFormData(prev => ({ ...prev, accommodation_price_per_day: Number(e.target.value) || 0 }))}
+                    value={formData.accommodation_price_per_day !== undefined && formData.accommodation_price_per_day !== null ? formData.accommodation_price_per_day : ''}
+                    onChange={e => setFormData(prev => ({ ...prev, accommodation_price_per_day: e.target.value === '' ? undefined : (Number(e.target.value) || 0) }))}
                     className="w-24 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-900 font-bold focus:outline-none focus:border-teal-700"
                     placeholder="120"
                   />
@@ -4034,188 +3972,249 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
               </div>
 
               {/* Pricing Cards Grid */}
-              <div className="space-y-4 max-h-[460px] overflow-y-auto pr-1">
-                {(formData.categories || []).map((cat, cIdx) => {
-                  const dupeLinks = getDuplicateGatewayLinks(formData.categories || []);
-                  const rawLink = (cat.payment_gateway_link || '').trim();
-                  const isLinkEmpty = rawLink.length === 0;
-                  const isLinkValidUrl = !isLinkEmpty && isValidUrl(rawLink);
-                  const isLinkDupe = !isLinkEmpty && dupeLinks.has(rawLink.toLowerCase());
-                  const hasLinkError = (!isLinkEmpty && !isLinkValidUrl) || isLinkDupe;
-
-                  return (
-                    <div
-                      key={cat.id || cIdx}
-                      className={`p-4 rounded-2xl border transition-all space-y-3.5 ${
-                        cat.is_active === false
-                          ? 'bg-slate-50/70 border-slate-200 opacity-80'
-                          : hasLinkError
-                          ? 'bg-rose-50/30 border-rose-300 shadow-xs'
-                          : 'bg-white border-slate-200 shadow-xs'
-                      }`}
+              <div className="space-y-4 max-h-[500px] overflow-y-auto pr-1">
+                {(formData.categories || []).length === 0 ? (
+                  <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-2xl">
+                    <Tag className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                    <p className="text-xs font-bold text-slate-600 mb-1">No registration packages configured yet</p>
+                    <p className="text-[11px] text-slate-400 mb-3">Add registration packages and pricing tiers for your delegates.</p>
+                    <button
+                      type="button"
+                      onClick={() => handleAddCategory()}
+                      className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-teal-800 hover:bg-teal-900 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
                     >
-                      {/* Top Package Bar: Name, Code, Display Order, Active Status, Delete */}
-                      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100">
-                        <div className="flex items-center space-x-2 flex-1 min-w-[240px]">
-                          <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-mono font-bold flex items-center justify-center shrink-0">
-                            {cIdx + 1}
-                          </span>
-                          <input
-                            type="text"
-                            value={cat.name}
-                            onChange={e => handleUpdateCategory(cIdx, 'name', e.target.value)}
-                            className="font-bold text-xs text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 flex-1 focus:outline-none focus:border-teal-700"
-                            placeholder="Package / Tier Name (e.g. Academic Delegate)"
-                            required
-                          />
-                          <input
-                            type="text"
-                            value={cat.code || ''}
-                            onChange={e => handleUpdateCategory(cIdx, 'code', e.target.value)}
-                            className="font-mono text-xs text-teal-900 font-bold bg-white border border-slate-300 rounded-lg px-2 py-1.5 w-24 uppercase focus:outline-none focus:border-teal-700"
-                            placeholder="CODE"
-                            title="Package Code identifier"
-                          />
-                        </div>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add First Package</span>
+                    </button>
+                  </div>
+                ) : (
+                  (formData.categories || []).map((cat, origIdx) => {
+                      const dupeLinks = getDuplicateGatewayLinks(formData.categories || []);
+                      const rawLink = (cat.payment_gateway_link || '').trim();
+                      const isLinkEmpty = rawLink.length === 0;
+                      const isLinkValidUrl = !isLinkEmpty && isValidUrl(rawLink);
+                      const isLinkDupe = !isLinkEmpty && dupeLinks.has(rawLink.toLowerCase());
+                      const hasLinkError = (!isLinkEmpty && !isLinkValidUrl) || isLinkDupe;
 
-                        <div className="flex items-center space-x-2 shrink-0">
-                          {/* Display Order */}
-                          <div className="flex items-center space-x-1" title="Display Order">
-                            <span className="text-[10px] text-slate-500 font-semibold">Order:</span>
-                            <input
-                              type="number"
-                              min="1"
-                              value={cat.display_order ?? (cIdx + 1)}
-                              onChange={e => handleUpdateCategory(cIdx, 'display_order', Math.max(1, Number(e.target.value) || 1))}
-                              className="w-12 text-center text-xs font-mono font-bold text-slate-800 bg-white border border-slate-300 rounded-lg py-1 focus:outline-none focus:border-teal-700"
-                            />
+                      const currencyPricesList = Array.isArray(cat.currency_prices) && cat.currency_prices.length > 0
+                        ? cat.currency_prices
+                        : [
+                            { currency: cat.currency || 'USD', price: cat.tier3_price ?? cat.price ?? 799, early_bird_price: cat.tier1_price ?? cat.early_bird_price ?? 649, tier1_price: cat.tier1_price ?? cat.early_bird_price ?? 649, tier2_price: cat.tier2_price ?? 724, tier3_price: cat.tier3_price ?? cat.price ?? 799 }
+                          ];
+
+                      return (
+                        <div
+                          key={cat.id || origIdx}
+                          className={`p-4 rounded-2xl border transition-all space-y-3.5 ${
+                            cat.is_active === false
+                              ? 'bg-slate-50/70 border-slate-200 opacity-80'
+                              : hasLinkError
+                              ? 'bg-rose-50/30 border-rose-300 shadow-xs'
+                              : 'bg-white border-slate-200 shadow-xs'
+                          }`}
+                        >
+                          {/* Top Package Bar: Name, Code, Assigned Conference, Display Order, Active Status, Delete */}
+                          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100">
+                            <div className="flex items-center space-x-2 flex-1 min-w-[240px]">
+                              <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-mono font-bold flex items-center justify-center shrink-0">
+                                {origIdx + 1}
+                              </span>
+                              <input
+                                type="text"
+                                value={cat.name}
+                                onChange={e => handleUpdateCategory(origIdx, 'name', e.target.value)}
+                                className="font-bold text-xs text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 flex-1 focus:outline-none focus:border-teal-700"
+                                placeholder="Package / Tier Name (e.g. Academic Delegate)"
+                                required
+                              />
+                              <input
+                                type="text"
+                                value={cat.code || ''}
+                                onChange={e => handleUpdateCategory(origIdx, 'code', e.target.value)}
+                                className="font-mono text-xs text-teal-900 font-bold bg-white border border-slate-300 rounded-lg px-2 py-1.5 w-24 uppercase focus:outline-none focus:border-teal-700"
+                                placeholder="CODE"
+                                title="Package Code identifier"
+                              />
+                            </div>
+
+                            <div className="flex items-center space-x-2 shrink-0">
+                              {/* Display Order */}
+                              <div className="flex items-center space-x-1" title="Display Order">
+                                <span className="text-[10px] text-slate-500 font-semibold">Order:</span>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={cat.display_order ?? (origIdx + 1)}
+                                  onChange={e => handleUpdateCategory(origIdx, 'display_order', Math.max(1, Number(e.target.value) || 1))}
+                                  className="w-12 text-center text-xs font-mono font-bold text-slate-800 bg-white border border-slate-300 rounded-lg py-1 focus:outline-none focus:border-teal-700"
+                                />
+                              </div>
+
+                              {/* Enable/Disable Toggle */}
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateCategory(origIdx, 'is_active', cat.is_active === false ? true : false)}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center space-x-1 ${
+                                  cat.is_active !== false
+                                    ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300'
+                                    : 'bg-slate-200 text-slate-600 hover:bg-slate-300 border border-slate-300'
+                                }`}
+                                title={cat.is_active !== false ? 'Package is Active on Frontend' : 'Package is Disabled and Hidden'}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${cat.is_active !== false ? 'bg-emerald-600' : 'bg-slate-400'}`} />
+                                <span>{cat.is_active !== false ? 'Enabled' : 'Disabled'}</span>
+                              </button>
+
+                              {/* Most Popular Toggle */}
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateCategory(origIdx, 'is_popular', !cat.is_popular)}
+                                className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                                  cat.is_popular
+                                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                    : 'bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-200'
+                                }`}
+                                title="Toggle Most Popular badge"
+                              >
+                                ★ {cat.is_popular ? 'Popular' : 'Mark Popular'}
+                              </button>
+
+                              {/* Delete Package */}
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveCategory(cat.id)}
+                                disabled={(formData.categories || []).length <= 1}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                title="Remove this package"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
 
-                          {/* Enable/Disable Toggle */}
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateCategory(cIdx, 'is_active', cat.is_active === false ? true : false)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center space-x-1 ${
-                              cat.is_active !== false
-                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300'
-                                : 'bg-slate-200 text-slate-600 hover:bg-slate-300 border border-slate-300'
-                            }`}
-                            title={cat.is_active !== false ? 'Package is Active on Frontend' : 'Package is Disabled and Hidden'}
-                          >
-                            <span className={`w-1.5 h-1.5 rounded-full ${cat.is_active !== false ? 'bg-emerald-600' : 'bg-slate-400'}`} />
-                            <span>{cat.is_active !== false ? 'Enabled' : 'Disabled'}</span>
-                          </button>
+                          {/* Multi-Currency Pricing Table & Promotional Tiers */}
+                          <div className="bg-slate-50/80 rounded-xl border border-slate-200/90 p-3.5 space-y-3">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                              <div>
+                                <h5 className="text-xs font-bold text-slate-900 flex items-center space-x-1.5">
+                                  <DollarSign className="w-3.5 h-3.5 text-teal-700" />
+                                  <span>Multi-Currency Pricing & Promotional Tier Rates</span>
+                                </h5>
+                                <p className="text-[11px] text-slate-500">
+                                  Configure prices across multiple currencies. On the website, delegates see exact rates based on their chosen currency.
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleAddCurrencyPrice(origIdx)}
+                                className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-teal-900 rounded-lg text-[11px] font-bold flex items-center space-x-1 shrink-0 transition-colors cursor-pointer shadow-2xs"
+                              >
+                                <Plus className="w-3 h-3 text-teal-700" />
+                                <span>Add Currency Price</span>
+                              </button>
+                            </div>
 
-                          {/* Most Popular Toggle */}
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateCategory(cIdx, 'is_popular', !cat.is_popular)}
-                            className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
-                              cat.is_popular
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                                : 'bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-200'
-                            }`}
-                            title="Toggle Most Popular badge"
-                          >
-                            ★ {cat.is_popular ? 'Popular' : 'Mark Popular'}
-                          </button>
+                            {/* List of configured currency prices */}
+                            <div className="space-y-2">
+                              {currencyPricesList.map((cp, pIdx) => {
+                                const sym = getCurrencySymbol(cp.currency);
+                                return (
+                                  <div key={`${cp.currency}-${pIdx}`} className="bg-white p-2.5 rounded-xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                                    {/* Currency Selector */}
+                                    <div className="sm:col-span-3">
+                                      <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Currency</label>
+                                      <select
+                                        value={cp.currency}
+                                        onChange={e => handleUpdateCurrencyPrice(origIdx, pIdx, 'currency', e.target.value)}
+                                        className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-900 focus:outline-none focus:border-teal-700 cursor-pointer"
+                                      >
+                                        <option value="USD">USD ($) — US Dollar</option>
+                                        <option value="EUR">EUR (€) — Euro</option>
+                                        <option value="GBP">GBP (£) — British Pound</option>
+                                        <option value="CAD">CAD ($) — Canadian Dollar</option>
+                                        <option value="AUD">AUD ($) — Australian Dollar</option>
+                                        <option value="JPY">JPY (¥) — Japanese Yen</option>
+                                        <option value="INR">INR (₹) — Indian Rupee</option>
+                                        <option value="CHF">CHF (CHF) — Swiss Franc</option>
+                                        <option value="SGD">SGD ($) — Singapore Dollar</option>
+                                      </select>
+                                    </div>
 
-                          {/* Delete Package */}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveCategory(cat.id)}
-                            disabled={(formData.categories || []).length <= 1}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                            title="Remove this package"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
+                                    {/* Early Bird Price (Tier 1) */}
+                                    <div className="sm:col-span-3">
+                                      <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5 flex items-center justify-between">
+                                        <span>Early Bird (Tier 1)</span>
+                                        {liveTierSchedules.activeTier === 'tier1' && <span className="text-[8px] text-emerald-700 font-extrabold uppercase">● Active</span>}
+                                      </label>
+                                      <div className="relative">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{sym}</span>
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          value={cp.tier1_price ?? cp.early_bird_price ?? 0}
+                                          onChange={e => handleUpdateCurrencyPrice(origIdx, pIdx, 'tier1_price', Number(e.target.value))}
+                                          className="w-full pl-6 pr-2 py-1 text-xs font-bold bg-white border border-slate-300 rounded-lg text-teal-900 focus:outline-none focus:border-teal-700"
+                                          placeholder="649"
+                                        />
+                                      </div>
+                                    </div>
 
-                      {/* Pricing and Currency Row (3-Tier Pricing Configuration) */}
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50/70 p-3 rounded-xl border border-slate-200/80">
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-700 mb-0.5 flex items-center justify-between">
-                            <span>Early Bird Price</span>
-                            {liveTierSchedules.activeTier === 'tier1' && (
-                              <span className="text-[9px] text-emerald-700 font-extrabold uppercase">● Active</span>
-                            )}
-                          </label>
-                          <div className="relative">
-                            <input
-                              type="number"
-                              min="0"
-                              value={cat.tier1_price ?? cat.early_bird_price ?? 0}
-                              onChange={e => handleUpdateCategory(cIdx, 'tier1_price', Number(e.target.value))}
-                              className="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-teal-900 font-bold focus:outline-none focus:border-teal-700"
-                              placeholder="649"
-                              required
-                            />
+                                    {/* First Call Price (Tier 2) */}
+                                    <div className="sm:col-span-2">
+                                      <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5 flex items-center justify-between">
+                                        <span>First Call (Tier 2)</span>
+                                        {liveTierSchedules.activeTier === 'tier2' && <span className="text-[8px] text-emerald-700 font-extrabold uppercase">● Active</span>}
+                                      </label>
+                                      <div className="relative">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{sym}</span>
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          value={cp.tier2_price ?? 0}
+                                          onChange={e => handleUpdateCurrencyPrice(origIdx, pIdx, 'tier2_price', Number(e.target.value))}
+                                          className="w-full pl-6 pr-2 py-1 text-xs font-bold bg-white border border-slate-300 rounded-lg text-teal-900 focus:outline-none focus:border-teal-700"
+                                          placeholder="724"
+                                        />
+                                      </div>
+                                    </div>
+
+                                    {/* Final Call Price (Tier 3) */}
+                                    <div className="sm:col-span-3">
+                                      <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5 flex items-center justify-between">
+                                        <span>Final Call (Tier 3) *</span>
+                                        {liveTierSchedules.activeTier === 'tier3' && <span className="text-[8px] text-emerald-700 font-extrabold uppercase">● Active</span>}
+                                      </label>
+                                      <div className="relative">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{sym}</span>
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          value={cp.tier3_price ?? cp.price ?? 0}
+                                          onChange={e => handleUpdateCurrencyPrice(origIdx, pIdx, 'tier3_price', Number(e.target.value))}
+                                          className="w-full pl-6 pr-2 py-1 text-xs font-bold bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-teal-700"
+                                          placeholder="799"
+                                          required
+                                        />
+                                      </div>
+                                    </div>
+
+                                    {/* Remove button */}
+                                    <div className="sm:col-span-1 flex items-center justify-end sm:pt-3">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRemoveCurrencyPrice(origIdx, pIdx)}
+                                        disabled={currencyPricesList.length <= 1}
+                                        className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                        title="Remove this currency price"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-700 mb-0.5 flex items-center justify-between">
-                            <span>First Call Price</span>
-                            {liveTierSchedules.activeTier === 'tier2' && (
-                              <span className="text-[9px] text-emerald-700 font-extrabold uppercase">● Active</span>
-                            )}
-                          </label>
-                          <div className="relative">
-                            <input
-                              type="number"
-                              min="0"
-                              value={cat.tier2_price ?? Math.round(((cat.tier1_price ?? cat.early_bird_price ?? 0) + (cat.tier3_price ?? cat.price ?? 0)) / 2)}
-                              onChange={e => handleUpdateCategory(cIdx, 'tier2_price', Number(e.target.value))}
-                              className="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-teal-900 font-bold focus:outline-none focus:border-teal-700"
-                              placeholder="724"
-                              required
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-700 mb-0.5 flex items-center justify-between">
-                            <span>Final Call Registration *</span>
-                            {liveTierSchedules.activeTier === 'tier3' && (
-                              <span className="text-[9px] text-emerald-700 font-extrabold uppercase">● Active</span>
-                            )}
-                          </label>
-                          <div className="relative">
-                            <input
-                              type="number"
-                              min="1"
-                              value={cat.tier3_price ?? cat.price ?? 0}
-                              onChange={e => handleUpdateCategory(cIdx, 'tier3_price', Number(e.target.value))}
-                              className="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-900 font-bold focus:outline-none focus:border-teal-700"
-                              placeholder="799"
-                              required
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
-                            Currency
-                          </label>
-                          <select
-                            value={cat.currency || 'USD'}
-                            onChange={e => handleUpdateCategory(cIdx, 'currency', e.target.value)}
-                            className="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-900 font-bold focus:outline-none focus:border-teal-700 cursor-pointer"
-                          >
-                            <option value="USD">USD ($) — US Dollar</option>
-                            <option value="EUR">EUR (€) — Euro</option>
-                            <option value="GBP">GBP (£) — British Pound</option>
-                            <option value="CAD">CAD ($) — Canadian Dollar</option>
-                            <option value="AUD">AUD ($) — Australian Dollar</option>
-                            <option value="JPY">JPY (¥) — Japanese Yen</option>
-                            <option value="INR">INR (₹) — Indian Rupee</option>
-                            <option value="CHF">CHF (CHF) — Swiss Franc</option>
-                            <option value="SGD">SGD ($) — Singapore Dollar</option>
-                          </select>
-                        </div>
-                      </div>
 
                       {/* OPTIONAL PAYMENT GATEWAY LINK FIELD */}
                       <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1.5">
@@ -4238,7 +4237,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                             <input
                               type="url"
                               value={cat.payment_gateway_link || ''}
-                              onChange={e => handleUpdateCategory(cIdx, 'payment_gateway_link', e.target.value)}
+                              onChange={e => handleUpdateCategory(origIdx, 'payment_gateway_link', e.target.value)}
                               placeholder="https://buy.stripe.com/... (optional)"
                               className={`w-full pl-8.5 pr-3 py-1.5 text-xs rounded-xl font-mono transition-colors focus:outline-none ${
                                 hasLinkError
@@ -4292,7 +4291,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                           <textarea
                             rows={3}
                             value={cat.description || ''}
-                            onChange={e => handleUpdateCategory(cIdx, 'description', e.target.value)}
+                            onChange={e => handleUpdateCategory(origIdx, 'description', e.target.value)}
                             placeholder="Brief description of this pass tier..."
                             className="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-teal-700"
                           />
@@ -4305,7 +4304,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                           <textarea
                             rows={3}
                             value={Array.isArray(cat.benefits) ? cat.benefits.join('\n') : ''}
-                            onChange={e => handleUpdateCategory(cIdx, 'benefits', e.target.value.split('\n').filter(Boolean))}
+                            onChange={e => handleUpdateCategory(origIdx, 'benefits', e.target.value.split('\n').filter(Boolean))}
                             placeholder="Access to all scientific breakout tracks&#10;Official Scopus-indexed proceedings"
                             className="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-teal-700"
                           />
@@ -4313,7 +4312,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                       </div>
                     </div>
                   );
-                })}
+                }))}
               </div>
             </div>
           )}
@@ -4384,6 +4383,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                     type="text"
                     value={formData.journal_name}
                     onChange={e => setFormData({ ...formData, journal_name: e.target.value })}
+                    placeholder="e.g. Journal of Advanced Materials & Nanotechnology"
                     className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
                   />
                 </div>
@@ -4394,6 +4394,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                     type="text"
                     value={formData.journal_issn}
                     onChange={e => setFormData({ ...formData, journal_issn: e.target.value })}
+                    placeholder="e.g. 2573-234X / 1948-7185"
                     className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-mono focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
                   />
                 </div>
@@ -4660,7 +4661,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
                   <div>
                     <label className="text-xs font-bold text-slate-700 block mb-1">
-                      Venue Physical Address <span className="text-red-500">*</span>
+                      Venue Physical Address <span className="text-slate-400 font-normal text-[11px]">(Optional)</span>
                     </label>
                     <div className="relative">
                       <MapPin className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
@@ -4878,7 +4879,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
                   <div>
                     <label className="text-xs font-bold text-slate-700 block mb-1">
-                      Official Support Email <span className="text-red-500">*</span>
+                      Official Support Email <span className="text-slate-400 font-normal text-[11px]">(Optional)</span>
                     </label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
@@ -4895,7 +4896,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
                   <div>
                     <label className="text-xs font-bold text-slate-700 block mb-1">
-                      Support Phone Number <span className="text-red-500">*</span>
+                      Support Phone Number <span className="text-slate-400 font-normal text-[11px]">(Optional)</span>
                     </label>
                     <div className="relative">
                       <Phone className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
@@ -5097,31 +5098,6 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Right Preview Area (5 Cols) — Responsive Live Multi-Device Frame */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 p-4 sm:p-5 rounded-3xl shadow-xs flex flex-col items-center">
-          <div className="w-full flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
-            <span className="text-xs font-bold text-slate-800 flex items-center space-x-1.5">
-              <Eye className="w-3.5 h-3.5 text-teal-600" />
-              <span>Real-Time Frontend Preview</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsLivePreviewModalOpen(true)}
-              className="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg text-[11px] font-bold transition-all flex items-center space-x-1 cursor-pointer"
-            >
-              <Maximize2 className="w-3 h-3" />
-              <span>Exact Frontend</span>
-            </button>
-          </div>
-          <LiveDesktopViewportPreview
-            data={formData}
-            device={previewDevice}
-            currentStep={currentStep}
-            onDeviceChange={setPreviewDevice}
-          />
-        </div>
-      </div>
 
       {/* SUCCESS MODAL UPON PUBLICATION OR UPDATE */}
       {showSuccessModal && publishedConference && (

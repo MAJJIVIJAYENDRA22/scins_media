@@ -21,6 +21,7 @@ import {
   Check,
   Layers,
   FileText,
+  Lock,
   Image as ImageIcon,
   MessageSquare,
   Building,
@@ -32,7 +33,7 @@ import {
 } from 'lucide-react';
 import { parseConferenceDate, toDateInputValue } from '../../utils/dateUtils';
 import { Conference, ConferenceMode, ConferenceStatus, CommitteeMember, Sponsor, MediaPartner, ScheduleItem, RegistrationCategory } from '../../types';
-import { COMMITTEE_MEMBERS, SPONSORS, MEDIA_PARTNERS, SCHEDULE_ITEMS, REGISTRATION_CATEGORIES } from '../../data/initialData';
+import { SPONSORS, MEDIA_PARTNERS, SCHEDULE_ITEMS, REGISTRATION_CATEGORIES } from '../../data/initialData';
 import { api } from '../../services/api';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { MediaUploadInput } from './MediaUploadInput';
@@ -201,52 +202,46 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
       title: '',
       short_title: '',
       slug: '',
-      conference_code: `SCINS-CONF-${Date.now().toString().slice(-4)}`,
+      conference_code: '',
       theme: '',
-      domain: 'Biotechnology',
+      domain: '',
       city: '',
       country: '',
       venue: '',
-      start_date: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      end_date: new Date(Date.now() + 62 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      abstract_deadline: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      early_bird_deadline: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      registration_deadline: new Date(Date.now() + 50 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      venue_address: '',
+      venue_photo: '',
+      venue_maps_url: '',
+      venue_description: '',
+      start_date: '',
+      end_date: '',
+      abstract_deadline: '',
+      early_bird_deadline: '',
+      registration_deadline: '',
       mode: 'hybrid',
       status: 'draft',
       display_order: nextOrder,
-      hero_image: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1600&q=80',
+      hero_image: '',
       flyer_url: '',
-      featured_badge: 'Flagship Edition',
-      about_heading: 'Congress Overview & Scientific Scope',
+      featured_badge: '',
+      about_heading: '',
       detailed_about: '',
-      about_highlights: [
-        'Over 450+ physical attendees from 48 nations',
-        '20 specialized scientific tracks & breakout rooms',
-        'Elsevier Scopus-indexed special issue publication',
-        'Direct B2B technology transfer & venture showcase'
-      ],
-      gallery_images: [
-        'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=600&q=80',
-        'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=600&q=80',
-        'https://images.unsplash.com/photo-1507668077129-56e32842fceb?auto=format&fit=crop&w=600&q=80',
-        'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=600&q=80'
-      ],
-      welcome_heading: 'Message from the General Chair',
-      welcome_speaker_name: 'Prof. Henriette Dubois, Ph.D.',
-      welcome_speaker_role: 'Conference Chair',
-      welcome_speaker_title: 'Research Director & Chair of Macromolecular Chemistry, Sorbonne Université / CNRS',
-      welcome_speaker_image: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=500&q=80',
-      welcome_message: 'It is our profound honor to welcome distinguished researchers, professors, industrial pioneers, and budding scholars to this congress. Our mission is to accelerate scientific discovery and foster international partnerships.',
-      welcome_footer_text: 'Join us to collaborate, innovate, and drive scientific excellence forward.',
-      exhibitor_heading: 'Global Industry Leaders & Technology Showcase',
-      exhibitor_speaker_name: 'Confirmed Industry Exhibitors',
-      exhibitor_speaker_role: 'Platinum & Gold Partners',
-      exhibitor_speaker_title: 'Main Exhibition Hall & Innovation Pavilions (Booths P-101 to E-408)',
-      exhibitor_image: 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?auto=format&fit=crop&w=500&q=80',
-      exhibitor_message: 'Explore breakthrough technologies, commercial formulations, and certified solutions from premier international partners. Connect with technical directors, review prototype materials, and explore industrial partnerships across both days.',
-      exhibitor_footer_text: 'Live demonstrations and commercial partner consultations scheduled throughout the congress.',
-      program_image: 'https://images.unsplash.com/photo-1507668077129-56e32842fceb?auto=format&fit=crop&w=800&q=80',
+      about_highlights: ['', '', '', ''],
+      gallery_images: ['', '', '', ''],
+      welcome_heading: '',
+      welcome_speaker_name: '',
+      welcome_speaker_role: '',
+      welcome_speaker_title: '',
+      welcome_speaker_image: '',
+      welcome_message: '',
+      welcome_footer_text: '',
+      exhibitor_heading: '',
+      exhibitor_speaker_name: '',
+      exhibitor_speaker_role: '',
+      exhibitor_speaker_title: '',
+      exhibitor_image: '',
+      exhibitor_message: '',
+      exhibitor_footer_text: '',
+      program_image: '',
       committee: [],
       sponsors: [],
       media_partners: [],
@@ -267,35 +262,31 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
 
   // Open Edit Modal / Wizard
   const handleOpenEdit = (conf: Conference) => {
-    const confCommittee = (conf.committee && conf.committee.length > 0)
-      ? conf.committee
-      : (COMMITTEE_MEMBERS.filter(m => m.conference_id === conf.id).length > 0
-        ? COMMITTEE_MEMBERS.filter(m => m.conference_id === conf.id)
-        : COMMITTEE_MEMBERS);
+    const confCommittee = conf.committee || [];
 
     const confSponsors = (conf.sponsors && conf.sponsors.length > 0)
       ? conf.sponsors
       : (SPONSORS.filter(s => s.conference_id === conf.id).length > 0
         ? SPONSORS.filter(s => s.conference_id === conf.id)
-        : SPONSORS);
+        : []);
 
     const confMediaPartners = (conf.media_partners && conf.media_partners.length > 0)
       ? conf.media_partners
       : (MEDIA_PARTNERS.filter(m => m.conference_id === conf.id).length > 0
         ? MEDIA_PARTNERS.filter(m => m.conference_id === conf.id)
-        : MEDIA_PARTNERS);
+        : []);
 
     const confSchedule = (conf.schedule && conf.schedule.length > 0)
       ? conf.schedule
       : (SCHEDULE_ITEMS.filter(s => s.conference_id === conf.id).length > 0
         ? SCHEDULE_ITEMS.filter(s => s.conference_id === conf.id)
-        : SCHEDULE_ITEMS.map((s, idx) => ({ ...s, id: s.id || (idx + 1), conference_id: conf.id })));
+        : []);
 
     const confCategories = (conf.categories && conf.categories.length > 0)
       ? conf.categories
       : (REGISTRATION_CATEGORIES.filter(c => c.conference_id === conf.id).length > 0
         ? REGISTRATION_CATEGORIES.filter(c => c.conference_id === conf.id)
-        : REGISTRATION_CATEGORIES.map((c, idx) => ({ ...c, id: c.id || (idx + 1), conference_id: conf.id })));
+        : []);
 
     const fullConfData: Conference = {
       ...conf,
@@ -317,20 +308,10 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
       })),
       about_highlights: (conf.about_highlights && conf.about_highlights.length === 4)
         ? conf.about_highlights
-        : [
-            'Over 450+ physical attendees from 48 nations',
-            '20 specialized scientific tracks & breakout rooms',
-            'Elsevier Scopus-indexed special issue publication',
-            'Direct B2B technology transfer & venture showcase'
-          ],
+        : (conf.about_highlights || ['', '', '', '']),
       gallery_images: (conf.gallery_images && conf.gallery_images.length === 4)
         ? conf.gallery_images
-        : [
-            'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=600&q=80',
-            'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=600&q=80',
-            'https://images.unsplash.com/photo-1507668077129-56e32842fceb?auto=format&fit=crop&w=600&q=80',
-            'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=600&q=80'
-          ]
+        : (conf.gallery_images || ['', '', '', ''])
     };
 
     if (onOpenWizard) {
@@ -597,7 +578,7 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
     const errors: Record<string, string> = {};
     if (!editingConference.title?.trim()) errors.title = 'Conference title is required';
     const badgeText = editingConference.featured_badge?.trim() || editingConference.short_title?.trim();
-    if (!badgeText) errors.featured_badge = 'Featured ribbon badge is required';
+    if (!badgeText) errors.featured_badge = 'Conferences short name is required';
     if (!editingConference.conference_code?.trim()) errors.conference_code = 'Conference code is required';
     if (!editingConference.city?.trim()) errors.city = 'City is required';
     if (!editingConference.country?.trim()) errors.country = 'Country is required';
@@ -612,14 +593,48 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
 
     setIsSaving(true);
     try {
-      // Auto-generate slug if empty
-      const badgeValue = editingConference.featured_badge?.trim() || editingConference.short_title?.trim() || 'FEATURED';
-      const slug =
-        editingConference.slug ||
-        (badgeValue || editingConference.title || 'conf')
+      const isExisting = Boolean(editingConference.id);
+      const originalConf = isExisting ? conferences.find(c => c.id === editingConference.id) : null;
+      // Permanent URL Slug: Once created, slug is permanent and never overwritten during edits
+      let slug = (isExisting && originalConf?.slug
+        ? originalConf.slug
+        : (editingConference.slug?.trim() || '')).toLowerCase();
+
+      if (!slug && !isExisting) {
+        slug = (editingConference.title || 'conf')
           .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '');
+          .replace(/[^a-z0-9\s-]/g, '')
+          .trim()
+          .replace(/\s+/g, '-')
+          .substring(0, 60);
+      }
+
+      const targetStatus = forceStatus || editingConference.status || 'draft';
+
+      // Require a valid, unique URL slug before allowing a conference to be published live:
+      if (targetStatus === 'published') {
+        const isValid = slug && slug.length >= 3 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+        if (!isValid) {
+          setIsSaving(false);
+          setFormErrors({ slug: 'A valid URL Identifier (Slug) is required before publishing live (min 3 chars, lowercase letters, numbers, hyphens).' });
+          setEditingConference(prev => ({ ...prev, status: 'draft' }));
+          setActiveEditorTab('publishing');
+          alert('Publishing Blocked: A valid URL Identifier (Slug) is required before publishing a conference live. The conference has been kept in Draft mode until corrected.');
+          return;
+        }
+
+        const isDupe = conferences.some(c => c.id !== editingConference.id && c.slug?.toLowerCase() === slug.toLowerCase());
+        if (isDupe) {
+          setIsSaving(false);
+          setFormErrors({ slug: `The URL slug "${slug}" is already in use by another conference.` });
+          setEditingConference(prev => ({ ...prev, status: 'draft' }));
+          setActiveEditorTab('publishing');
+          alert(`Publishing Blocked: The URL slug "${slug}" is already in use by another conference. Every conference must have a unique URL. The conference has been kept in Draft mode.`);
+          return;
+        }
+      }
+
+      const badgeValue = editingConference.featured_badge?.trim() || editingConference.short_title?.trim() || 'FEATURED';
 
       const payload: Partial<Conference> = {
         ...editingConference,
@@ -649,8 +664,9 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
         featured_badge: badgeValue,
         short_title: badgeValue,
         slug,
-        status: forceStatus || editingConference.status || 'draft',
-        display_order: Number(editingConference.display_order ?? 1)
+        status: targetStatus,
+        display_order: Number(editingConference.display_order ?? 1),
+        venue_photo: editingConference.venue_photo || ''
       };
 
       if (editingConference.id) {
@@ -1133,7 +1149,24 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
                       <input
                         type="text"
                         value={editingConference.title || ''}
-                        onChange={e => setEditingConference({ ...editingConference, title: e.target.value })}
+                        onChange={e => {
+                          const newTitle = e.target.value;
+                          if (!editingConference.id) {
+                            const autoSlug = newTitle
+                              .toLowerCase()
+                              .replace(/[^a-z0-9\s-]/g, '')
+                              .trim()
+                              .replace(/\s+/g, '-')
+                              .substring(0, 60);
+                            setEditingConference(prev => ({
+                              ...prev,
+                              title: newTitle,
+                              slug: autoSlug
+                            }));
+                          } else {
+                            setEditingConference({ ...editingConference, title: newTitle });
+                          }
+                        }}
                         placeholder="e.g., 2nd World Congress on Biopolymers & Bioplastics"
                         className={`w-full p-2.5 bg-slate-50 border rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none ${
                           formErrors.title ? 'border-red-400 bg-red-50/20' : 'border-slate-200 focus:border-teal-500'
@@ -1142,10 +1175,10 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
                       {formErrors.title && <p className="text-[11px] text-red-500">{formErrors.title}</p>}
                     </div>
 
-                    {/* Featured Ribbon Badge */}
+                    {/* Conferences Short Name */}
                     <div className="space-y-1">
                       <label className="text-xs font-bold text-slate-700">
-                        Featured Ribbon Badge <span className="text-red-500">*</span>
+                        Conferences Short Name <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="text"
@@ -1278,6 +1311,18 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
                         onChange={e => setEditingConference({ ...editingConference, venue: e.target.value })}
                         placeholder="e.g., Paris Convention Centre & Pullman Congress Hall"
                         className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-teal-500"
+                      />
+                    </div>
+
+                    {/* Venue Photo / Exterior Image */}
+                    <div className="sm:col-span-2 space-y-2">
+                      <MediaUploadInput
+                        label="Venue Photo / Exterior Image"
+                        value={editingConference.venue_photo || ''}
+                        onChange={url => setEditingConference({ ...editingConference, venue_photo: url })}
+                        placeholder="https://... or upload venue photo"
+                        helperText="High-resolution photo of the convention center or main auditorium."
+                        category="conference"
                       />
                     </div>
 
@@ -1974,9 +2019,16 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
                       <label className="text-xs font-bold text-slate-700">Lifecycle Status</label>
                       <select
                         value={editingConference.status || 'draft'}
-                        onChange={e =>
-                          setEditingConference({ ...editingConference, status: e.target.value as ConferenceStatus })
-                        }
+                        onChange={e => {
+                          const newStatus = e.target.value as ConferenceStatus;
+                          const effectiveSlug = (editingConference.id ? (conferences.find(c => c.id === editingConference.id)?.slug || editingConference.slug) : editingConference.slug)?.trim();
+                          if (newStatus === 'published' && (!effectiveSlug || effectiveSlug.length < 3 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(effectiveSlug))) {
+                            alert('A valid URL Identifier (Slug) is required before publishing a conference live. Please ensure a valid slug is set.');
+                            setEditingConference({ ...editingConference, status: 'draft' });
+                            return;
+                          }
+                          setEditingConference({ ...editingConference, status: newStatus });
+                        }}
                         className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-teal-500 font-semibold"
                       >
                         <option value="published">Published (Visible to Global Public)</option>
@@ -1988,14 +2040,53 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
 
                     {/* URL Slug */}
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-700">Custom URL Slug</label>
-                      <input
-                        type="text"
-                        value={editingConference.slug || ''}
-                        onChange={e => setEditingConference({ ...editingConference, slug: e.target.value })}
-                        placeholder="e.g., biopolymers-bioplastics-2026"
-                        className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-teal-500"
-                      />
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-slate-700">
+                          URL Identifier (Slug) <span className="text-red-500">*</span>
+                        </label>
+                        {editingConference.id && (
+                          <span className="inline-flex items-center space-x-1 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                            <Lock className="w-3 h-3 text-amber-700" />
+                            <span>Permanent URL (Locked)</span>
+                          </span>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={editingConference.slug || ''}
+                          readOnly={Boolean(editingConference.id)}
+                          disabled={Boolean(editingConference.id)}
+                          onChange={e => {
+                            if (!editingConference.id) {
+                              const sanitized = e.target.value
+                                .toLowerCase()
+                                .replace(/[^a-z0-9-]/g, '')
+                                .replace(/-+/g, '-');
+                              setEditingConference({ ...editingConference, slug: sanitized });
+                            }
+                          }}
+                          placeholder="e.g., biopolymers-bioplastics-2026"
+                          className={`w-full p-2.5 border rounded-xl text-xs font-mono transition-all ${
+                            editingConference.id
+                              ? 'bg-slate-100 text-slate-600 border-slate-200 cursor-not-allowed select-all'
+                              : formErrors.slug
+                                ? 'border-red-400 bg-red-50/20 text-slate-900'
+                                : 'bg-slate-50 border-slate-200 text-slate-900 focus:bg-white focus:outline-none focus:border-teal-500'
+                          }`}
+                        />
+                        {editingConference.id && (
+                          <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                            <Lock className="w-3.5 h-3.5 text-slate-500" />
+                          </div>
+                        )}
+                      </div>
+                      {formErrors.slug && <p className="text-[11px] text-red-500">{formErrors.slug}</p>}
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        {editingConference.id
+                          ? 'Permanent URL: This slug is permanently locked to preserve incoming links, search indexing, and citations.'
+                          : `Public URL path: https://scinsmedia.com/conferences/${editingConference.slug || 'your-slug'} (automatically generated from title, lowercase letters, numbers, and hyphens).`}
+                      </p>
                     </div>
                   </div>
 
@@ -2762,7 +2853,7 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
                         type="number"
                         min={0}
                         step={5}
-                        value={editingConference.accommodation_price_per_day ?? 120}
+                        value={editingConference.accommodation_price_per_day !== undefined && editingConference.accommodation_price_per_day !== null ? editingConference.accommodation_price_per_day : ''}
                         onChange={e => setEditingConference({ ...editingConference, accommodation_price_per_day: Number(e.target.value) || 0 })}
                         className="w-24 p-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-teal-500"
                         placeholder="120"

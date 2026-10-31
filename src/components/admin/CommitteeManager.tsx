@@ -17,7 +17,8 @@ import {
   Eye,
   EyeOff,
   Sparkles,
-  ArrowUpDown
+  ArrowUpDown,
+  GripVertical
 } from 'lucide-react';
 import { CommitteeMember, Conference } from '../../types';
 import { api } from '../../services/api';
@@ -41,6 +42,10 @@ export const CommitteeManager: React.FC<CommitteeManagerProps> = ({
   const [statusFilter, setStatusFilter] = useState('All');
   const [sortBy, setSortBy] = useState<'order' | 'name' | 'pubs'>('order');
 
+  // Drag and Drop state
+  const [draggedMemberId, setDraggedMemberId] = useState<number | null>(null);
+  const [dragOverMemberId, setDragOverMemberId] = useState<number | null>(null);
+
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<Partial<CommitteeMember> | null>(null);
@@ -56,6 +61,58 @@ export const CommitteeManager: React.FC<CommitteeManagerProps> = ({
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const handleDropMember = async (targetMemberId: number) => {
+    if (draggedMemberId === null || draggedMemberId === targetMemberId) {
+      setDraggedMemberId(null);
+      setDragOverMemberId(null);
+      return;
+    }
+
+    const draggedIndex = filteredMembers.findIndex(m => m.id === draggedMemberId);
+    const targetIndex = filteredMembers.findIndex(m => m.id === targetMemberId);
+
+    if (draggedIndex === -1 || targetIndex === -1) {
+      setDraggedMemberId(null);
+      setDragOverMemberId(null);
+      return;
+    }
+
+    const reorderedFiltered = [...filteredMembers];
+    const [moved] = reorderedFiltered.splice(draggedIndex, 1);
+    reorderedFiltered.splice(targetIndex, 0, moved);
+
+    const orderMap = new Map<number, number>();
+    reorderedFiltered.forEach((m, idx) => {
+      orderMap.set(m.id, idx + 1);
+    });
+
+    const updatedCommittee = committee.map(m => {
+      if (orderMap.has(m.id)) {
+        return { ...m, display_order: orderMap.get(m.id)! };
+      }
+      return m;
+    });
+
+    setSortBy('order');
+    onCommitteeChange(updatedCommittee);
+    setDraggedMemberId(null);
+    setDragOverMemberId(null);
+
+    const reorderedPayload = reorderedFiltered.map((m, idx) => ({
+      id: m.id,
+      display_order: idx + 1,
+      conference_id: m.conference_id
+    }));
+
+    try {
+      await api.reorderCommitteeMembers(reorderedPayload);
+      showToast('Committee display order updated & saved to database');
+    } catch (err) {
+      console.error('Failed to save committee order:', err);
+      showToast('Order updated locally');
+    }
   };
 
   const availableRoles = useMemo(() => {
@@ -114,6 +171,10 @@ export const CommitteeManager: React.FC<CommitteeManagerProps> = ({
   };
 
   const handleOpenCreate = () => {
+    const targetConfId = conferenceFilter !== 'All' ? Number(conferenceFilter) : (conferences[0]?.id || 1);
+    const confMembers = committee.filter(m => m.conference_id === targetConfId);
+    const nextOrder = confMembers.length > 0 ? Math.max(...confMembers.map(m => m.display_order || 0)) + 1 : 1;
+
     setEditingMember({
       name: '',
       designation: 'Professor & Department Chair',
@@ -129,8 +190,8 @@ export const CommitteeManager: React.FC<CommitteeManagerProps> = ({
       linkedin_url: '',
       orcid_url: '',
       google_scholar_url: '',
-      conference_id: conferences[0]?.id || 1,
-      display_order: committee.length + 1,
+      conference_id: targetConfId,
+      display_order: nextOrder,
       is_published: true,
       status: 'active'
     });
@@ -360,9 +421,49 @@ export const CommitteeManager: React.FC<CommitteeManagerProps> = ({
                 {filteredMembers.map(member => {
                   const isPub = member.is_published ?? true;
                   return (
-                    <tr key={member.id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr
+                      key={member.id}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', String(member.id));
+                        setDraggedMemberId(member.id);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverMemberId !== member.id) {
+                          setDragOverMemberId(member.id);
+                        }
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverMemberId === member.id) {
+                          setDragOverMemberId(null);
+                        }
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropMember(member.id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedMemberId(null);
+                        setDragOverMemberId(null);
+                      }}
+                      className={`transition-colors cursor-move group ${
+                        draggedMemberId === member.id
+                          ? 'opacity-40 bg-slate-100'
+                          : dragOverMemberId === member.id
+                          ? 'bg-teal-50 border-t-2 border-b-2 border-teal-500 ring-1 ring-teal-500/20'
+                          : 'hover:bg-slate-50/80'
+                      }`}
+                    >
                       <td className="p-4">
                         <div className="flex items-center space-x-3">
+                          <div
+                            className="text-slate-400 group-hover:text-teal-700 cursor-grab active:cursor-grabbing p-1 -ml-1 transition-colors shrink-0"
+                            title="Drag to reorder member position"
+                          >
+                            <GripVertical className="w-4 h-4" />
+                          </div>
                           <img
                             src={member.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'}
                             alt={member.name}
@@ -586,23 +687,13 @@ export const CommitteeManager: React.FC<CommitteeManagerProps> = ({
                   />
                 </div>
 
-                {/* Publications Count & Display Order */}
-                <div className="space-y-1">
+                {/* Publications Count */}
+                <div className="sm:col-span-2 space-y-1">
                   <label className="text-xs font-bold text-slate-700">Publications Count</label>
                   <input
                     type="number"
                     value={editingMember.publications_count || 10}
                     onChange={e => setEditingMember({ ...editingMember, publications_count: Number(e.target.value) })}
-                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-teal-500"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Display Order</label>
-                  <input
-                    type="number"
-                    value={editingMember.display_order || 1}
-                    onChange={e => setEditingMember({ ...editingMember, display_order: Number(e.target.value) })}
                     className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-teal-500"
                   />
                 </div>

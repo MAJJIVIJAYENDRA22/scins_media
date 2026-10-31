@@ -7,5 +7,8 @@ Allow: /terms
 Allow: /uploads/
 Disallow: /api/
 Disallow: /database/
+Disallow: /admin
+Disallow: /login
+Disallow: /checkout/
 
 Sitemap: https://scinsmedia.com/sitemap.xml

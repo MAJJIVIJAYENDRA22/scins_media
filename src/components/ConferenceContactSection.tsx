@@ -42,7 +42,27 @@ const COUNTRY_DIAL_CODES = [
   { code: '+966', country: 'SA' },
 ];
 
+export const hasSecretariatData = (conference?: Conference | null): boolean => {
+  if (!conference) return false;
+  return Boolean(
+    conference.support_email?.trim() ||
+    conference.support_phone?.trim() ||
+    conference.support_label?.trim() ||
+    conference.support_turnaround?.trim() ||
+    conference.secretariat_section_title?.trim() ||
+    conference.secretariat_section_description?.trim() ||
+    conference.secretariat_association_title?.trim() ||
+    conference.secretariat_conference_name?.trim() ||
+    conference.secretariat_dates?.trim() ||
+    conference.secretariat_location?.trim()
+  );
+};
+
 export const ConferenceContactSection: React.FC<ConferenceContactSectionProps> = ({ conference }) => {
+  if (!hasSecretariatData(conference)) {
+    return null;
+  }
+
   const [fullName, setFullName] = useState('');
   const [countryCode, setCountryCode] = useState('+1');
   const [phone, setPhone] = useState('');
@@ -122,6 +142,19 @@ export const ConferenceContactSection: React.FC<ConferenceContactSectionProps> =
     setErrors({});
   };
 
+  const hasContextDetails = Boolean(
+    conference.secretariat_association_title?.trim() ||
+    conference.secretariat_conference_name?.trim() ||
+    conference.secretariat_dates?.trim() ||
+    conference.secretariat_location?.trim()
+  );
+
+  const hasDirectChannels = Boolean(
+    conference.support_email?.trim() ||
+    conference.support_phone?.trim() ||
+    conference.support_turnaround?.trim()
+  );
+
   return (
     <section id="contact-section" className="scroll-mt-20 py-16 lg:py-20 bg-slate-50 border-t border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -134,62 +167,82 @@ export const ConferenceContactSection: React.FC<ConferenceContactSectionProps> =
                 <span>Secretariat & Inquiries</span>
               </div>
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900 font-display tracking-tight">
-                {conference.secretariat_section_title || 'Contact Congress Secretariat'}
+                {conference.secretariat_section_title?.trim() || 'Contact Congress Secretariat'}
               </h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                {conference.secretariat_section_description || 'Have questions regarding registration, abstract acceptance, visa invitation letters, or exhibition opportunities? Submit your inquiry directly to the organizing committee.'}
-              </p>
+              {conference.secretariat_section_description?.trim() && (
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {conference.secretariat_section_description.trim()}
+                </p>
+              )}
             </div>
 
             {/* Conference Card Context */}
-            <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-3.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
-                {conference.secretariat_association_title || 'Conference Association'}
-              </div>
-              <div className="font-bold text-slate-900 text-base leading-snug">
-                {conference.secretariat_conference_name || conference.title}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs text-slate-600">
-                <div className="flex items-center space-x-2">
-                  <Calendar className="w-4 h-4 text-teal-600 shrink-0" />
-                  <span className="truncate">{conference.secretariat_dates || conference.start_date}</span>
+            {hasContextDetails && (
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-3.5">
+                {conference.secretariat_association_title?.trim() && (
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+                    {conference.secretariat_association_title.trim()}
+                  </div>
+                )}
+                <div className="font-bold text-slate-900 text-base leading-snug">
+                  {conference.secretariat_conference_name?.trim() || conference.short_title || conference.title}
                 </div>
-                <div className="flex items-center space-x-2">
-                  <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
-                  <span className="truncate">
-                    {conference.secretariat_location || (conference.city && conference.country ? `${conference.city}, ${conference.country}` : conference.city || conference.country || '')}
-                  </span>
-                </div>
+                {(conference.secretariat_dates?.trim() || conference.secretariat_location?.trim()) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs text-slate-600">
+                    {conference.secretariat_dates?.trim() && (
+                      <div className="flex items-center space-x-2">
+                        <Calendar className="w-4 h-4 text-teal-600 shrink-0" />
+                        <span className="truncate">{conference.secretariat_dates.trim()}</span>
+                      </div>
+                    )}
+                    {conference.secretariat_location?.trim() && (
+                      <div className="flex items-center space-x-2">
+                        <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
+                        <span className="truncate">{conference.secretariat_location.trim()}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
+            )}
 
             {/* Direct Contact Channels */}
-            <div className="p-5 rounded-2xl bg-[#0A2540] text-white shadow-md space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-teal-300">
-                Official Support
-              </div>
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center space-x-2 text-slate-200">
-                  <Mail className="w-4 h-4 text-teal-400 shrink-0" />
-                  <a href={`mailto:${conference.support_email || 'scinsmedia@gmail.com'}`} className="hover:text-teal-300 transition-colors">
-                    {conference.support_email || 'scinsmedia@gmail.com'}
-                  </a>
+            {hasDirectChannels && (
+              <div className="p-5 rounded-2xl bg-[#0A2540] text-white shadow-md space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-teal-300">
+                  Official Support
                 </div>
-                <div className="flex items-center space-x-2 text-slate-200">
-                  <Phone className="w-4 h-4 text-teal-400 shrink-0" />
-                  <a
-                    href={`tel:${(conference.support_phone || '+1 (415) 800-3490').replace(/[^+\d]/g, '')}`}
-                    className="hover:text-teal-300 transition-colors"
-                  >
-                    {conference.support_phone || '+1 (415) 800-3490'}
-                    {conference.support_label ? ` (${conference.support_label})` : (conference.support_phone && conference.support_phone.includes('(') ? '' : ' (Secretariat Desk)')}
-                  </a>
-                </div>
+                {(conference.support_email?.trim() || conference.support_phone?.trim()) && (
+                  <div className="space-y-2 text-xs">
+                    {conference.support_email?.trim() && (
+                      <div className="flex items-center space-x-2 text-slate-200">
+                        <Mail className="w-4 h-4 text-teal-400 shrink-0" />
+                        <a href={`mailto:${conference.support_email.trim()}`} className="hover:text-teal-300 transition-colors">
+                          {conference.support_email.trim()}
+                        </a>
+                      </div>
+                    )}
+                    {conference.support_phone?.trim() && (
+                      <div className="flex items-center space-x-2 text-slate-200">
+                        <Phone className="w-4 h-4 text-teal-400 shrink-0" />
+                        <a
+                          href={`tel:${conference.support_phone.trim().replace(/[^+\d]/g, '')}`}
+                          className="hover:text-teal-300 transition-colors"
+                        >
+                          {conference.support_phone.trim()}
+                          {conference.support_label?.trim() ? ` (${conference.support_label.trim()})` : ''}
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {conference.support_turnaround?.trim() && (
+                  <p className="text-[11px] text-slate-400 pt-1">
+                    {conference.support_turnaround.trim()}
+                  </p>
+                )}
               </div>
-              <p className="text-[11px] text-slate-400 pt-1">
-                {conference.support_turnaround || 'Typical response turnaround is within 24 hours on business days.'}
-              </p>
-            </div>
+            )}
           </div>
 
           {/* Right Column: Contact Form */}

@@ -25,7 +25,6 @@ import {
 } from '../types';
 import {
   INITIAL_CONFERENCES,
-  COMMITTEE_MEMBERS,
   SCHEDULE_ITEMS,
   REGISTRATION_CATEGORIES,
   SPONSORS,
@@ -38,10 +37,11 @@ import { BrochureEnquiryModal } from '../components/BrochureEnquiryModal';
 import { CommitteeModal } from '../components/CommitteeModal';
 import { SessionDetailModal } from '../components/SessionDetailModal';
 import { ScientificSessionsSection } from '../components/ScientificSessionsSection';
-import { ConferenceContactSection } from '../components/ConferenceContactSection';
+import { ConferenceContactSection, hasSecretariatData } from '../components/ConferenceContactSection';
 import { sortByStartTime } from '../utils/timeUtils';
 import { api } from '../services/api';
 import { setConferenceDetailSeo } from '../utils/seo';
+import { getCategoryCurrencyPrice, getCurrencySymbol, getAvailableCurrenciesForConference } from '../utils/pricingTiers';
 
 interface ConferenceDetailsPageProps {
   conference?: Conference;
@@ -249,16 +249,17 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
       return;
     }
 
-    // 2. Otherwise create Stripe checkout session immediately and redirect to Stripe payment gateway
+    // 2. Otherwise create Stripe checkout session immediately with user's selected currency and redirect to Stripe
     try {
       setRedirectingCatId(cat.id);
-      const fee = Number(cat.early_bird_fee || cat.price || cat.standard_fee) || 499;
+      const curPrice = getCategoryCurrencyPrice(cat, selectedCurrency);
+      const fee = curPrice ? Number(curPrice.early_bird_price || curPrice.price) : (Number(cat.early_bird_fee || cat.price || cat.standard_fee) || 499);
       const res = await api.createStripeCheckoutSession({
         conference_id: conference.id,
         conference_title: conference.title,
         category_name: cat.name,
         amount: fee,
-        currency: cat.currency || 'USD',
+        currency: selectedCurrency,
         return_url: window.location.origin + `/conferences/${conference.slug}`
       });
 
@@ -281,49 +282,82 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [isCarouselHovered, setIsCarouselHovered] = useState(false);
 
-  const carouselItems = useMemo(() => [
-    {
-      id: 'welcome-address',
-      badge: 'Welcome Address',
-      sectionTitle: 'Welcome Address',
-      heading: conference.welcome_heading || 'Message from the General Chair',
-      message: conference.welcome_message || `It is our profound honor to welcome distinguished researchers, professors, industrial pioneers, and budding scholars to ${conference.title}. Our collective mission is to foster cross-disciplinary innovation and sustainable technological breakthroughs. We look forward to your impactful contributions.`,
-      speakerName: conference.welcome_speaker_name || 'Prof. Henriette Dubois, Ph.D.',
-      speakerRole: conference.welcome_speaker_role || 'Conference Chair',
-      speakerTitle: conference.welcome_speaker_title || 'Research Director & Chair of Macromolecular Chemistry, Sorbonne Université / CNRS',
-      image: conference.welcome_speaker_image || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=500&q=80',
-      footerText: conference.welcome_footer_text || `Join us at ${conference.short_title || conference.title} in ${conference.city} to collaborate, innovate, and drive scientific excellence forward.`,
-      ctaLabel: null,
-      ctaAction: null
-    },
-    {
-      id: 'industry-exhibitors',
-      badge: 'Industry Exhibitors',
-      sectionTitle: 'Industry Exhibitors',
-      heading: conference.exhibitor_heading || 'Global Industry Leaders & Technology Showcase',
-      message: conference.exhibitor_message || 'Explore breakthrough biopolymer technologies, commercial resin formulations, and certified biodegradable solutions from premier international partners including BASF, NatureWorks, Novamont, Danimer Scientific, and TotalEnergies Corbion. Connect with technical directors, review prototype materials, and explore industrial partnerships across both days of the congress.',
-      speakerName: conference.exhibitor_speaker_name || 'Confirmed Industry Exhibitors',
-      speakerRole: conference.exhibitor_speaker_role || 'Platinum & Gold Partners',
-      speakerTitle: conference.exhibitor_speaker_title || 'Main Exhibition Hall & Innovation Pavilions (Booths P-101 to E-408)',
-      image: conference.exhibitor_image || 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?auto=format&fit=crop&w=500&q=80',
-      footerText: conference.exhibitor_footer_text || 'Live demonstrations and commercial partner consultations scheduled throughout the congress.',
-      ctaLabel: 'View Partner Directory',
-      ctaAction: () => {
-        const el = document.getElementById('partners-section');
-        el?.scrollIntoView({ behavior: 'smooth' });
-      }
+  const carouselItems = useMemo(() => {
+    const items: Array<{
+      id: string;
+      badge: string;
+      sectionTitle: string;
+      heading: string;
+      message: string;
+      speakerName: string;
+      speakerRole: string;
+      speakerTitle: string;
+      image: string;
+      footerText: string;
+      ctaLabel: string | null;
+      ctaAction: (() => void) | null;
+    }> = [];
+
+    const hasWelcome = Boolean(
+      conference.welcome_message?.trim() ||
+      conference.welcome_speaker_name?.trim()
+    );
+
+    if (hasWelcome) {
+      items.push({
+        id: 'welcome-address',
+        badge: 'Welcome Address',
+        sectionTitle: 'Welcome Address',
+        heading: conference.welcome_heading?.trim() || 'Welcome Address',
+        message: conference.welcome_message?.trim() || '',
+        speakerName: conference.welcome_speaker_name?.trim() || 'Conference Chair',
+        speakerRole: conference.welcome_speaker_role?.trim() || 'Conference Chair',
+        speakerTitle: conference.welcome_speaker_title?.trim() || '',
+        image: conference.welcome_speaker_image?.trim() || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=500&q=80',
+        footerText: conference.welcome_footer_text?.trim() || (conference.city ? `Join us in ${conference.city} to collaborate, innovate, and drive scientific excellence forward.` : ''),
+        ctaLabel: null,
+        ctaAction: null
+      });
     }
-  ], [conference]);
+
+    const hasExhibitors = Boolean(
+      conference.exhibitor_message?.trim() ||
+      conference.exhibitor_image?.trim() ||
+      (conference.exhibitor_speaker_name?.trim() && conference.exhibitor_speaker_name !== 'Confirmed Industry Exhibitors')
+    );
+
+    if (hasExhibitors) {
+      items.push({
+        id: 'industry-exhibitors',
+        badge: 'Industry Exhibitors',
+        sectionTitle: 'Industry Exhibitors',
+        heading: conference.exhibitor_heading?.trim() || 'Industry Exhibitors & Technology Showcase',
+        message: conference.exhibitor_message?.trim() || '',
+        speakerName: conference.exhibitor_speaker_name?.trim() || 'Confirmed Industry Exhibitors',
+        speakerRole: conference.exhibitor_speaker_role?.trim() || 'Platinum & Gold Partners',
+        speakerTitle: conference.exhibitor_speaker_title?.trim() || 'Main Exhibition Hall & Innovation Pavilions',
+        image: conference.exhibitor_image?.trim() || 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?auto=format&fit=crop&w=500&q=80',
+        footerText: conference.exhibitor_footer_text?.trim() || 'Live demonstrations and commercial partner consultations scheduled throughout the congress.',
+        ctaLabel: 'View Partner Directory',
+        ctaAction: () => {
+          const el = document.getElementById('partners-section');
+          el?.scrollIntoView({ behavior: 'smooth' });
+        }
+      });
+    }
+
+    return items;
+  }, [conference]);
 
   const scrollToSlide = (idx: number) => {
-    if (!carouselScrollRef.current) return;
+    if (!carouselScrollRef.current || carouselItems.length <= 1) return;
     const container = carouselScrollRef.current;
     container.scrollTo({ left: idx * container.clientWidth, behavior: 'smooth' });
     setCarouselIndex(idx);
   };
 
   const handleCarouselScroll = () => {
-    if (!carouselScrollRef.current) return;
+    if (!carouselScrollRef.current || carouselItems.length <= 1) return;
     const container = carouselScrollRef.current;
     const width = container.clientWidth || 1;
     const newIndex = Math.round(container.scrollLeft / width);
@@ -332,9 +366,9 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
     }
   };
 
-  // Auto-scroll carousel every 7s when not hovered
+  // Auto-scroll carousel every 7s when not hovered and multiple items
   useEffect(() => {
-    if (isCarouselHovered) return;
+    if (isCarouselHovered || carouselItems.length <= 1) return;
     const timer = setInterval(() => {
       setCarouselIndex(prev => {
         const next = (prev + 1) % carouselItems.length;
@@ -368,7 +402,7 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
       ? conference.categories
       : (REGISTRATION_CATEGORIES.filter(c => c.conference_id === conference.id).length > 0
         ? REGISTRATION_CATEGORIES.filter(c => c.conference_id === conference.id)
-        : (conference.id === 1 ? REGISTRATION_CATEGORIES : []));
+        : REGISTRATION_CATEGORIES.slice(0, 4).map(c => ({ ...c, id: Number(`${conference.id}${c.id}`), conference_id: conference.id })));
     const list = confCategories;
     return list.map(c => {
       const stdPrice = Number(c.price ?? c.standard_fee ?? c.industry_price ?? c.tier3_price ?? 799);
@@ -382,6 +416,7 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
         early_bird_price: earlyPrice,
         early_bird_fee: earlyPrice,
         tier1_price: earlyPrice,
+        currency_prices: c.currency_prices,
         benefits: (c.benefits && c.benefits.length > 0)
           ? c.benefits
           : (c.features && c.features.length > 0)
@@ -396,14 +431,24 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
     });
   }, [conference.categories, conference.id]);
 
-  // Organizing Committee strictly isolated for this conference
+  // Multi-currency selection for conference packages
+  const availableCurrencies = useMemo(() => {
+    return getAvailableCurrenciesForConference(categories);
+  }, [categories]);
+
+  const [selectedCurrency, setSelectedCurrency] = useState<string>('USD');
+
+  useEffect(() => {
+    if (availableCurrencies.length > 0 && !availableCurrencies.includes(selectedCurrency)) {
+      setSelectedCurrency(availableCurrencies[0]);
+    }
+  }, [availableCurrencies, selectedCurrency]);
+
+  // Organizing Committee strictly isolated for this conference from database records
   const committeeMembers = useMemo(() => {
-    return (conference.committee && conference.committee.length > 0)
-      ? conference.committee
-      : (COMMITTEE_MEMBERS.filter(m => m.conference_id === conference.id).length > 0
-        ? COMMITTEE_MEMBERS.filter(m => m.conference_id === conference.id)
-        : (conference.id === 1 ? COMMITTEE_MEMBERS : []));
-  }, [conference.committee, conference.id]);
+    const list = Array.isArray(conference.committee) ? [...conference.committee] : [];
+    return list.sort((a, b) => (Number(a.display_order) || 0) - (Number(b.display_order) || 0));
+  }, [conference.committee]);
 
   // Keynote Speakers for this conference
   const speakersList = useMemo(() => {
@@ -446,13 +491,21 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
     return day === 'Day 1' ? 'Jun 22' : 'Jun 23';
   };
 
+  const hasVenueData = Boolean(
+    conference.venue?.trim() ||
+    conference.venue_address?.trim() ||
+    conference.venue_description?.trim() ||
+    conference.venue_photo?.trim() ||
+    conference.venue_maps_url?.trim()
+  );
+
   const navSections = [
     { id: 'about-section', label: 'About Congress' },
-    { id: 'committee-section', label: 'Committee' },
+    ...(committeeMembers.length > 0 ? [{ id: 'committee-section', label: 'Committee' }] : []),
     ...(speakersList.length > 0 ? [{ id: 'speakers-section', label: 'Speakers' }] : []),
     { id: 'sessions-section', label: 'Scientific Sessions' },
     { id: 'schedule-section', label: 'Schedule' },
-    { id: 'venue-section', label: 'Venue' }
+    ...(hasVenueData ? [{ id: 'venue-section', label: 'Venue' }] : [])
   ];
 
   return (
@@ -638,18 +691,28 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
             >
               Register
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                const el = document.getElementById('contact-section');
-                if (el) {
-                  el.scrollIntoView({ behavior: 'smooth' });
-                }
-              }}
-              className="px-5 py-2 border border-teal-600/40 text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-xl text-[16px] font-semibold leading-[24px] transition-colors cursor-pointer shadow-xs whitespace-nowrap"
-            >
-              Contact Us
-            </button>
+            {hasSecretariatData(conference) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById('contact-section');
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
+                className="px-5 py-2 border border-teal-600/40 text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-xl text-[16px] font-semibold leading-[24px] transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+              >
+                Contact Us
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => (onNavigate ? onNavigate('/contact') : undefined)}
+                className="px-5 py-2 border border-teal-600/40 text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-xl text-[16px] font-semibold leading-[24px] transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+              >
+                Contact Us
+              </button>
+            )}
           </div>
         </div>
       </nav>
@@ -724,155 +787,161 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
       </section>
 
       {/* 4. WELCOME ADDRESS & INDUSTRY EXHIBITORS SCROLL SECTION */}
-      <section
-        id="welcome-section"
-        onMouseEnter={() => setIsCarouselHovered(true)}
-        onMouseLeave={() => setIsCarouselHovered(false)}
-        className="py-16 bg-slate-950 text-white border-y border-slate-800 relative overflow-hidden group/welcome"
-      >
-        {/* Subtle background glow */}
-        <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-teal-500/5 rounded-full blur-[120px] pointer-events-none" />
-        
-        {/* Navigation Controls Header */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 mb-6 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <div className="w-2 h-2 rounded-full bg-teal-400 animate-pulse" />
-            <span className="text-[11px] font-bold uppercase tracking-widest text-teal-400">
-              {carouselItems[carouselIndex].sectionTitle}
-            </span>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={() => scrollToSlide(Math.max(0, carouselIndex - 1))}
-              disabled={carouselIndex === 0}
-              aria-label="Previous Item"
-              className="w-8 h-8 rounded-full bg-slate-900/90 border border-slate-700/80 text-white flex items-center justify-center hover:bg-teal-600 hover:border-teal-500 disabled:opacity-30 disabled:hover:bg-slate-900/90 disabled:hover:border-slate-700/80 transition-all cursor-pointer disabled:cursor-not-allowed shadow"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="text-xs font-mono text-slate-400 px-1">
-              {carouselIndex + 1} / {carouselItems.length}
-            </span>
-            <button
-              onClick={() => scrollToSlide(Math.min(carouselItems.length - 1, carouselIndex + 1))}
-              disabled={carouselIndex === carouselItems.length - 1}
-              aria-label="Next Item"
-              className="w-8 h-8 rounded-full bg-slate-900/90 border border-slate-700/80 text-white flex items-center justify-center hover:bg-teal-600 hover:border-teal-500 disabled:opacity-30 disabled:hover:bg-slate-900/90 disabled:hover:border-slate-700/80 transition-all cursor-pointer disabled:cursor-not-allowed shadow"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Smooth horizontal interactive scroll container */}
-        <div
-          ref={carouselScrollRef}
-          onScroll={handleCarouselScroll}
-          className="flex overflow-x-auto snap-x snap-mandatory scrollbar-none touch-pan-x scroll-smooth relative z-10"
+      {carouselItems.length > 0 && (
+        <section
+          id="welcome-section"
+          onMouseEnter={() => setIsCarouselHovered(true)}
+          onMouseLeave={() => setIsCarouselHovered(false)}
+          className="py-16 bg-slate-950 text-white border-y border-slate-800 relative overflow-hidden group/welcome"
         >
-          {carouselItems.map((item) => (
-            <div
-              key={item.id}
-              className="min-w-full w-full shrink-0 snap-center max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
-            >
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-                {/* Left side: Speaker / Showcase Photo */}
-                <div className="lg:col-span-4 flex flex-col items-center lg:items-end text-center lg:text-right space-y-4">
-                  <div className="relative group">
-                    <div className="absolute inset-0 bg-gradient-to-tr from-teal-500 to-emerald-500 rounded-3xl blur opacity-30 group-hover:opacity-40 transition-opacity" />
-                    <div className="relative w-56 h-64 sm:w-64 sm:h-72 rounded-3xl overflow-hidden border-2 border-teal-500/50 shadow-2xl flex-shrink-0 bg-slate-900 flex items-center justify-center">
-                      <img
-                        src={item.image}
-                        alt={item.speakerName}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="text-lg font-bold text-white font-display">
-                      {item.speakerName}
-                    </h4>
-                    <p className="text-xs text-teal-400 font-semibold uppercase tracking-wider">
-                      {item.speakerRole}
-                    </p>
-                    <p className="text-[11px] text-slate-400 leading-relaxed max-w-xs">
-                      {item.speakerTitle}
-                    </p>
-                  </div>
-                </div>
+          {/* Subtle background glow */}
+          <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-teal-500/5 rounded-full blur-[120px] pointer-events-none" />
+          
+          {/* Navigation Controls Header */}
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 mb-6 flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <div className="w-2 h-2 rounded-full bg-teal-400 animate-pulse" />
+              <span className="text-[11px] font-bold uppercase tracking-widest text-teal-400">
+                {carouselItems[carouselIndex]?.sectionTitle || carouselItems[0]?.sectionTitle}
+              </span>
+            </div>
 
-                {/* Right side: Text */}
-                <div className="lg:col-span-8 space-y-6">
-                  <div className="inline-flex items-center space-x-2 bg-teal-950/60 border border-teal-800/80 px-3 py-1 rounded-full text-xs font-bold text-teal-300">
-                    <span>{item.badge}</span>
-                  </div>
-                  
-                  <h3 className="text-3xl sm:text-4xl font-bold font-display text-white tracking-tight">
-                    {item.heading}
-                  </h3>
-                  
-                  <div className="relative">
-                    {/* Big decorative quote mark */}
-                    <span className="absolute -left-6 -top-6 text-7xl font-serif text-teal-500/10 pointer-events-none">“</span>
-                    <p className="text-slate-300 text-sm sm:text-base leading-relaxed italic pr-6 whitespace-pre-line relative z-10">
-                      {item.message}
-                    </p>
-                  </div>
-                  
-                  <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="text-xs text-slate-400">
-                      {item.footerText}
+            {carouselItems.length > 1 && (
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => scrollToSlide(Math.max(0, carouselIndex - 1))}
+                  disabled={carouselIndex === 0}
+                  aria-label="Previous Item"
+                  className="w-8 h-8 rounded-full bg-slate-900/90 border border-slate-700/80 text-white flex items-center justify-center hover:bg-teal-600 hover:border-teal-500 disabled:opacity-30 disabled:hover:bg-slate-900/90 disabled:hover:border-slate-700/80 transition-all cursor-pointer disabled:cursor-not-allowed shadow"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="text-xs font-mono text-slate-400 px-1">
+                  {carouselIndex + 1} / {carouselItems.length}
+                </span>
+                <button
+                  onClick={() => scrollToSlide(Math.min(carouselItems.length - 1, carouselIndex + 1))}
+                  disabled={carouselIndex === carouselItems.length - 1}
+                  aria-label="Next Item"
+                  className="w-8 h-8 rounded-full bg-slate-900/90 border border-slate-700/80 text-white flex items-center justify-center hover:bg-teal-600 hover:border-teal-500 disabled:opacity-30 disabled:hover:bg-slate-900/90 disabled:hover:border-slate-700/80 transition-all cursor-pointer disabled:cursor-not-allowed shadow"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Smooth horizontal interactive scroll container */}
+          <div
+            ref={carouselScrollRef}
+            onScroll={handleCarouselScroll}
+            className={`flex ${carouselItems.length > 1 ? 'overflow-x-auto snap-x snap-mandatory scrollbar-none touch-pan-x scroll-smooth' : ''} relative z-10`}
+          >
+            {carouselItems.map((item) => (
+              <div
+                key={item.id}
+                className="min-w-full w-full shrink-0 snap-center max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+              >
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                  {/* Left side: Speaker / Showcase Photo */}
+                  <div className="lg:col-span-4 flex flex-col items-center lg:items-end text-center lg:text-right space-y-4">
+                    <div className="relative group">
+                      <div className="absolute inset-0 bg-gradient-to-tr from-teal-500 to-emerald-500 rounded-3xl blur opacity-30 group-hover:opacity-40 transition-opacity" />
+                      <div className="relative w-56 h-64 sm:w-64 sm:h-72 rounded-3xl overflow-hidden border-2 border-teal-500/50 shadow-2xl flex-shrink-0 bg-slate-900 flex items-center justify-center">
+                        <img
+                          src={item.image}
+                          alt={item.speakerName}
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      </div>
                     </div>
-                    {item.ctaLabel && item.ctaAction && (
-                      <button
-                        onClick={item.ctaAction}
-                        className="inline-flex items-center space-x-1.5 text-xs font-semibold text-teal-400 hover:text-teal-300 bg-teal-950/60 hover:bg-teal-900/60 border border-teal-800/80 px-3.5 py-1.5 rounded-full transition-colors w-fit shrink-0 cursor-pointer"
-                      >
-                        <span>{item.ctaLabel}</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                    <div className="space-y-1">
+                      <h4 className="text-lg font-bold text-white font-display">
+                        {item.speakerName}
+                      </h4>
+                      <p className="text-xs text-teal-400 font-semibold uppercase tracking-wider">
+                        {item.speakerRole}
+                      </p>
+                      <p className="text-[11px] text-slate-400 leading-relaxed max-w-xs">
+                        {item.speakerTitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Right side: Text */}
+                  <div className="lg:col-span-8 space-y-6">
+                    <div className="inline-flex items-center space-x-2 bg-teal-950/60 border border-teal-800/80 px-3 py-1 rounded-full text-xs font-bold text-teal-300">
+                      <span>{item.badge}</span>
+                    </div>
+                    
+                    <h3 className="text-3xl sm:text-4xl font-bold font-display text-white tracking-tight">
+                      {item.heading}
+                    </h3>
+                    
+                    <div className="relative">
+                      {/* Big decorative quote mark */}
+                      <span className="absolute -left-6 -top-6 text-7xl font-serif text-teal-500/10 pointer-events-none">“</span>
+                      <p className="text-slate-300 text-sm sm:text-base leading-relaxed italic pr-6 whitespace-pre-line relative z-10">
+                        {item.message}
+                      </p>
+                    </div>
+                    
+                    <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="text-xs text-slate-400">
+                        {item.footerText}
+                      </div>
+                      {item.ctaLabel && item.ctaAction && (
+                        <button
+                          onClick={item.ctaAction}
+                          className="inline-flex items-center space-x-1.5 text-xs font-semibold text-teal-400 hover:text-teal-300 bg-teal-950/60 hover:bg-teal-900/60 border border-teal-800/80 px-3.5 py-1.5 rounded-full transition-colors w-fit shrink-0 cursor-pointer"
+                        >
+                          <span>{item.ctaLabel}</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
 
-        {/* Slide indicator dots (Exactly 2 dots for the 2 items) */}
-        <div className="flex items-center justify-center space-x-2 mt-8 relative z-10">
-          {carouselItems.map((_, idx) => (
-            <button
-              key={idx}
-              onClick={() => scrollToSlide(idx)}
-              aria-label={`Go to ${idx === 0 ? 'Welcome Address' : 'Industry Exhibitors'}`}
-              className={`transition-all duration-300 rounded-full cursor-pointer ${
-                idx === carouselIndex
-                  ? 'w-7 h-2 bg-teal-400'
-                  : 'w-2 h-2 bg-slate-700 hover:bg-slate-500'
-              }`}
-            />
-          ))}
-        </div>
-      </section>
+          {/* Slide indicator dots (Only when more than 1 item) */}
+          {carouselItems.length > 1 && (
+            <div className="flex items-center justify-center space-x-2 mt-8 relative z-10">
+              {carouselItems.map((_, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => scrollToSlide(idx)}
+                  aria-label={`Go to slide ${idx + 1}`}
+                  className={`transition-all duration-300 rounded-full cursor-pointer ${
+                    idx === carouselIndex
+                      ? 'w-7 h-2 bg-teal-400'
+                      : 'w-2 h-2 bg-slate-700 hover:bg-slate-500'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 5. ORGANIZING COMMITTEE MEMBERS */}
-      <section id="committee-section" className="scroll-mt-20 py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10">
-          <div>
-            <h2 className="text-3xl font-bold text-slate-900 font-display mt-2">
-              {conference.committee_heading || 'Organizing Committee & Chairs'}
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              {conference.committee_description || 'Distinguished faculty overseeing peer review, sessions, and academic proceedings.'}
-            </p>
+      {committeeMembers.length > 0 && (
+        <section id="committee-section" className="scroll-mt-20 py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10">
+            <div>
+              <h2 className="text-3xl font-bold text-slate-900 font-display mt-2">
+                {conference.committee_heading || 'Organizing Committee & Chairs'}
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                {conference.committee_description || 'Distinguished faculty overseeing peer review, sessions, and academic proceedings.'}
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {committeeMembers.length > 0 ? (
-            committeeMembers.map(member => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {committeeMembers.map(member => (
               <div
                 key={member.id}
                 onClick={() => setSelectedCommitteeMember(member)}
@@ -901,14 +970,10 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                   <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                 </div>
               </div>
-            ))
-          ) : (
-            <div className="col-span-full py-8 text-center text-slate-400 text-sm italic">
-              Organizing committee members will be announced soon.
-            </div>
-          )}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 5B. KEYNOTE SPEAKERS & FACULTY */}
       {speakersList.length > 0 && (
@@ -1082,62 +1147,65 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
       </section>
 
       {/* 9. CONGRESS VENUE & LOCATION SECTION */}
-      <section id="venue-section" className="scroll-mt-20 py-20 bg-slate-50 border-b border-slate-200/90">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Section Header */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 mb-10 border-b border-slate-200">
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider bg-teal-100 text-teal-800 px-3 py-1 rounded-full font-mono">
-                  Congress Location & Venue
-                </span>
-                <span className="text-xs text-slate-500 font-medium">
-                  {conference.city}, {conference.country}
-                </span>
-              </div>
-              <h2 className="text-3xl font-bold text-slate-900 font-display mt-2">
-                Venue & Destination
-              </h2>
-            </div>
-            {conference.venue_maps_url ? (
-              <a
-                href={conference.venue_maps_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center space-x-2 px-5 py-2.5 bg-slate-900 hover:bg-teal-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all self-start sm:self-auto cursor-pointer"
-              >
-                <MapPin className="w-4 h-4 text-teal-300" />
-                <span>Open in Google Maps</span>
-                <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-              </a>
-            ) : (
-              <a
-                href={`https://maps.google.com/?q=${encodeURIComponent(`${conference.venue || ''} ${conference.venue_address || conference.city || ''}`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center space-x-2 px-5 py-2.5 bg-slate-900 hover:bg-teal-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all self-start sm:self-auto cursor-pointer"
-              >
-                <MapPin className="w-4 h-4 text-teal-300" />
-                <span>Open in Google Maps</span>
-                <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-              </a>
-            )}
-          </div>
-
-          {/* 2-Column Responsive Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left Column: Venue Details, Photo & Amenities */}
-            <div className="lg:col-span-5 space-y-6">
-              {/* Venue Card */}
-              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-xs space-y-5">
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-teal-700 font-mono">
-                    Official Congress Facility
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 font-display mt-1 leading-snug">
-                    {conference.venue || 'International Convention Centre'}
-                  </h3>
+      {hasVenueData && (
+        <section id="venue-section" className="scroll-mt-20 py-20 bg-slate-50 border-b border-slate-200/90">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            {/* Section Header */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 mb-10 border-b border-slate-200">
+              <div>
+                <div className="flex items-center space-x-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider bg-teal-100 text-teal-800 px-3 py-1 rounded-full font-mono">
+                    Congress Location & Venue
+                  </span>
+                  {(conference.city || conference.country) && (
+                    <span className="text-xs text-slate-500 font-medium">
+                      {[conference.city, conference.country].filter(Boolean).join(', ')}
+                    </span>
+                  )}
                 </div>
+                <h2 className="text-3xl font-bold text-slate-900 font-display mt-2">
+                  Venue & Destination
+                </h2>
+              </div>
+              {conference.venue_maps_url ? (
+                <a
+                  href={conference.venue_maps_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center space-x-2 px-5 py-2.5 bg-slate-900 hover:bg-teal-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all self-start sm:self-auto cursor-pointer"
+                >
+                  <MapPin className="w-4 h-4 text-teal-300" />
+                  <span>Open in Google Maps</span>
+                  <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+                </a>
+              ) : (conference.venue || conference.venue_address || conference.city) ? (
+                <a
+                  href={`https://maps.google.com/?q=${encodeURIComponent([conference.venue, conference.venue_address, conference.city, conference.country].filter(Boolean).join(' '))}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center space-x-2 px-5 py-2.5 bg-slate-900 hover:bg-teal-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all self-start sm:self-auto cursor-pointer"
+                >
+                  <MapPin className="w-4 h-4 text-teal-300" />
+                  <span>Open in Google Maps</span>
+                  <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+                </a>
+              ) : null}
+            </div>
+
+            {/* 2-Column Responsive Layout */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Left Column: Venue Details, Photo & Amenities */}
+              <div className="lg:col-span-5 space-y-6">
+                {/* Venue Card */}
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-xs space-y-5">
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-teal-700 font-mono">
+                      Official Congress Facility
+                    </div>
+                    <h3 className="text-xl sm:text-2xl font-bold text-slate-900 font-display mt-1 leading-snug">
+                      {conference.venue || conference.venue_address || [conference.city, conference.country].filter(Boolean).join(', ') || 'Congress Venue'}
+                    </h3>
+                  </div>
 
                 {/* Venue Address */}
                 <div className="flex items-start space-x-3 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
@@ -1180,11 +1248,11 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                 </div>
               </div>
 
-              {/* Saved Photo Card (if photo is available) */}
-              {(conference.venue_photo || conference.hero_image) && (
+              {/* Venue Photo / Exterior Image (only displayed if specifically uploaded for this conference) */}
+              {Boolean(conference.venue_photo?.trim()) && (
                 <div className="relative overflow-hidden rounded-3xl border border-slate-200 shadow-md aspect-[16/10] group">
                   <img
-                    src={conference.venue_photo || conference.hero_image}
+                    src={conference.venue_photo}
                     alt={conference.venue || 'Congress Venue Photo'}
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
@@ -1194,7 +1262,7 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                       Venue Exterior & Grounds
                     </div>
                     <div className="text-sm font-bold text-white mt-1 drop-shadow-xs font-display">
-                      {conference.venue || 'Convention Center'}
+                      {conference.venue || [conference.city, conference.country].filter(Boolean).join(', ')}
                     </div>
                   </div>
                 </div>
@@ -1236,10 +1304,11 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* 10. REGISTRATION PRICING SECTION */}
       <section id="registration-section" className="scroll-mt-24 sm:scroll-mt-28 py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-12">
+        <div className="text-center max-w-2xl mx-auto mb-8">
           <h2 className="text-3xl font-bold text-slate-900 font-display mt-2">
             Registration Categories
           </h2>
@@ -1248,12 +1317,41 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
           </p>
         </div>
 
+        {/* Currency Selector Pills */}
+        {availableCurrencies.length > 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-10">
+            <span className="text-xs font-semibold text-slate-500 mr-1">Select Currency:</span>
+            {availableCurrencies.map(curr => {
+              const sym = getCurrencySymbol(curr);
+              const isActive = selectedCurrency === curr;
+              return (
+                <button
+                  key={curr}
+                  type="button"
+                  onClick={() => setSelectedCurrency(curr)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center space-x-1.5 ${
+                    isActive
+                      ? 'bg-[#0A2540] text-white shadow-sm ring-2 ring-teal-500/30'
+                      : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+                  }`}
+                >
+                  <span>{curr}</span>
+                  <span className={isActive ? 'text-teal-300' : 'text-slate-400'}>({sym})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {categories
             .filter(cat => cat.is_active !== false)
             .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
             .map(cat => {
-              const curSym = cat.currency === 'EUR' ? '€' : cat.currency === 'GBP' ? '£' : cat.currency === 'JPY' ? '¥' : cat.currency === 'INR' ? '₹' : '$';
+              const curPrice = getCategoryCurrencyPrice(cat, selectedCurrency);
+              const curSym = getCurrencySymbol(selectedCurrency);
+              const isConfigured = curPrice !== null;
+
               return (
                 <div
                   key={cat.id}
@@ -1272,13 +1370,21 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                       {cat.description && (
                         <p className="text-xs text-slate-500 mt-1 line-clamp-2">{cat.description}</p>
                       )}
-                      <div className="mt-3 flex items-baseline space-x-2">
-                        <span className="text-3xl font-extrabold text-[#0A2540] font-display">
-                          {curSym}{cat.early_bird_fee}
-                        </span>
-                        <span className="text-xs text-slate-400 line-through">
-                          {curSym}{cat.standard_fee} {cat.currency || 'USD'}
-                        </span>
+                      <div className="mt-3">
+                        {isConfigured ? (
+                          <div className="flex items-baseline space-x-2">
+                            <span className="text-3xl font-extrabold text-[#0A2540] font-display">
+                              {curSym}{curPrice.early_bird_price ?? curPrice.price}
+                            </span>
+                            <span className="text-xs text-slate-400 line-through">
+                              {curSym}{curPrice.price} {selectedCurrency}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg font-medium">
+                            Price not configured for {selectedCurrency}
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1295,19 +1401,21 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                   <div className="pt-6">
                     <button
                       id={`register-pay-pkg-${cat.id}`}
-                      disabled={redirectingCatId === cat.id}
+                      disabled={!isConfigured || redirectingCatId === cat.id}
                       onClick={() => handleRegisterAndPay(cat)}
-                      className="w-full py-2.5 bg-[#0A2540] hover:bg-[#0E7490] text-white rounded-xl text-xs font-semibold transition-colors shadow-xs cursor-pointer flex items-center justify-center space-x-1.5 group disabled:opacity-50"
-                      title={`Register and pay for ${cat.name}`}
+                      className="w-full py-2.5 bg-[#0A2540] hover:bg-[#0E7490] text-white rounded-xl text-xs font-semibold transition-colors shadow-xs cursor-pointer flex items-center justify-center space-x-1.5 group disabled:opacity-40 disabled:cursor-not-allowed"
+                      title={isConfigured ? `Register and pay for ${cat.name}` : `Price not configured for ${selectedCurrency}`}
                     >
                       {redirectingCatId === cat.id ? (
                         <>
                           <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin inline-block" />
                           <span>Redirecting to Payment Gateway...</span>
                         </>
+                      ) : !isConfigured ? (
+                        <span>Unavailable in {selectedCurrency}</span>
                       ) : (
                         <>
-                          <span>Register & Pay</span>
+                          <span>Register & Pay ({selectedCurrency})</span>
                           <ExternalLink className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                         </>
                       )}
@@ -1423,7 +1531,9 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
       )}
 
       {/* 9. CONTACT US FORM SECTION */}
-      <ConferenceContactSection conference={conference} />
+      {hasSecretariatData(conference) && (
+        <ConferenceContactSection conference={conference} />
+      )}
 
       {/* CONDENSED CONFERENCE FOOTER (kept short, no lengthy about-us text) */}
       <footer className="bg-[#0A192F] text-slate-300 py-8 border-t border-slate-800">

@@ -255,6 +255,15 @@ export interface ScheduleItem {
   display_order?: number;
 }
 
+export interface CurrencyPriceEntry {
+  currency: string;
+  price: number;
+  early_bird_price?: number;
+  tier1_price?: number;
+  tier2_price?: number;
+  tier3_price?: number;
+}
+
 export interface RegistrationCategory {
   id: number;
   conference_id: number;
@@ -263,6 +272,7 @@ export interface RegistrationCategory {
   description?: string;
   price?: number;
   currency?: string;
+  currency_prices?: CurrencyPriceEntry[];
   early_bird_price?: number;
   early_bird_fee?: number;
   standard_fee?: number;

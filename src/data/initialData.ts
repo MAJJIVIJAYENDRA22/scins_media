@@ -2579,11 +2579,11 @@ export interface OrganizationLocationInfo {
 
 export const INITIAL_ORGANIZATION_INFO: OrganizationLocationInfo = {
   organization_name: 'SCINS Media International',
-  headquarters_title: 'European Secretariat & Headquarters',
-  headquarters_location: 'Estonia, Europe',
+  headquarters_title: 'Global Secretariat & Headquarters',
+  headquarters_location: '30 N Gould St Ste R, Sheridan, WY 82801, USA',
   secretariat_email: 'scinsmedia@gmail.com',
   editorial_title: 'Editorial & Publications Secretariat',
-  editorial_location: 'Estonia, Europe',
+  editorial_location: '30 N Gould St Ste R, Sheridan, WY 82801, USA',
   editorial_email: 'scinsmedia@gmail.com',
   whatsapp_number: '+1 307-357-9814'
 };

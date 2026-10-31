@@ -1,4 +1,4 @@
-import { Conference, RegistrationCategory } from '../types';
+import { Conference, RegistrationCategory, CurrencyPriceEntry } from '../types';
 
 export type TierStatus = 'scheduled' | 'active' | 'expired';
 export type ActiveTierKey = 'tier1' | 'tier2' | 'tier3';
@@ -150,10 +150,74 @@ export function getTierSchedules(
   };
 }
 
+export const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$',
+  EUR: '€',
+  GBP: '£',
+  CAD: 'CA$',
+  AUD: 'A$',
+  JPY: '¥',
+  INR: '₹',
+  CHF: 'CHF ',
+  SGD: 'SG$'
+};
+
+export function getCurrencySymbol(curr?: string): string {
+  if (!curr) return '$';
+  return CURRENCY_SYMBOLS[curr.toUpperCase()] || '$';
+}
+
+export function getCategoryCurrencyPrice(
+  cat?: Partial<RegistrationCategory> | null,
+  currency?: string
+): CurrencyPriceEntry | null {
+  if (!cat) return null;
+  const targetCur = (currency || '').trim().toUpperCase();
+  if (!targetCur) return null;
+
+  if (Array.isArray(cat.currency_prices) && cat.currency_prices.length > 0) {
+    const found = cat.currency_prices.find(
+      cp => cp && cp.currency && cp.currency.trim().toUpperCase() === targetCur
+    );
+    if (found) return found;
+  }
+
+  // Fallback to base category currency if matching
+  if (cat.currency && cat.currency.trim().toUpperCase() === targetCur) {
+    const stdPrice = Number(cat.tier3_price ?? cat.price ?? cat.standard_fee ?? cat.industry_price ?? 0);
+    const earlyPrice = Number(cat.tier1_price ?? cat.early_bird_price ?? cat.early_bird_fee ?? cat.academic_price ?? (stdPrice > 100 ? stdPrice - 100 : stdPrice));
+    const midPrice = Number(cat.tier2_price ?? Math.round((earlyPrice + stdPrice) / 2));
+    return {
+      currency: targetCur,
+      price: stdPrice,
+      early_bird_price: earlyPrice,
+      tier1_price: earlyPrice,
+      tier2_price: midPrice,
+      tier3_price: stdPrice
+    };
+  }
+
+  return null;
+}
+
 export function getCategoryTierPrice(
   cat: Partial<RegistrationCategory>,
-  tier: ActiveTierKey
+  tier: ActiveTierKey,
+  currency?: string
 ): number {
+  if (currency) {
+    const cp = getCategoryCurrencyPrice(cat, currency);
+    if (cp) {
+      const stdPrice = Number(cp.tier3_price ?? cp.price ?? 0);
+      const earlyPrice = Number(cp.tier1_price ?? cp.early_bird_price ?? (stdPrice > 100 ? stdPrice - 100 : stdPrice));
+      const midPrice = Number(cp.tier2_price ?? Math.round((earlyPrice + stdPrice) / 2));
+
+      if (tier === 'tier1') return earlyPrice;
+      if (tier === 'tier2') return midPrice;
+      return stdPrice;
+    }
+  }
+
   const stdPrice = Number(cat.tier3_price ?? cat.price ?? cat.standard_fee ?? cat.industry_price ?? 799);
   const earlyPrice = Number(cat.tier1_price ?? cat.early_bird_price ?? cat.early_bird_fee ?? cat.academic_price ?? (stdPrice > 100 ? stdPrice - 100 : stdPrice));
   const midPrice = Number(cat.tier2_price ?? Math.round((earlyPrice + stdPrice) / 2));
@@ -161,6 +225,28 @@ export function getCategoryTierPrice(
   if (tier === 'tier1') return earlyPrice;
   if (tier === 'tier2') return midPrice;
   return stdPrice;
+}
+
+export function getAvailableCurrenciesForConference(
+  categories?: RegistrationCategory[] | null
+): string[] {
+  if (!categories || categories.length === 0) return ['USD', 'EUR', 'GBP'];
+  const set = new Set<string>();
+
+  categories.filter(c => c.is_active !== false).forEach(c => {
+    if (Array.isArray(c.currency_prices) && c.currency_prices.length > 0) {
+      c.currency_prices.forEach(cp => {
+        if (cp && cp.currency && cp.currency.trim()) {
+          set.add(cp.currency.trim().toUpperCase());
+        }
+      });
+    } else if (c.currency && c.currency.trim()) {
+      set.add(c.currency.trim().toUpperCase());
+    }
+  });
+
+  if (set.size === 0) return ['USD', 'EUR', 'GBP'];
+  return Array.from(set);
 }
 
 export function validateTierDates(

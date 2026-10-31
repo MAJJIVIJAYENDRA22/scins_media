@@ -232,53 +232,40 @@ export const CommitteeMemberModal: React.FC<CommitteeMemberModalProps> = ({
             </div>
           </div>
 
-          {/* Row 4: Committee Role / Category & Display Order */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="sm:col-span-2">
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-slate-800">
-                  Committee Role / Category <span className="text-red-500">*</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setIsCustomRole(!isCustomRole)}
-                  className="text-[11px] text-teal-800 hover:text-teal-900 font-semibold cursor-pointer"
-                >
-                  {isCustomRole ? 'Choose Preset Role' : '+ Custom Category'}
-                </button>
-              </div>
-
-              {isCustomRole ? (
-                <input
-                  type="text"
-                  value={customRoleText}
-                  onChange={e => setCustomRoleText(e.target.value)}
-                  placeholder="Enter custom committee role (e.g. Senior Editorial Fellow)"
-                  className="w-full bg-white border border-teal-500 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20"
-                />
-              ) : (
-                <select
-                  value={formData.committee_role || 'Scientific Committee'}
-                  onChange={e => setFormData({ ...formData, committee_role: e.target.value })}
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-                >
-                  {combinedRoles.map(role => (
-                    <option key={role} value={role}>{role}</option>
-                  ))}
-                </select>
-              )}
+          {/* Row 4: Committee Role / Category */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-slate-800">
+                Committee Role / Category <span className="text-red-500">*</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setIsCustomRole(!isCustomRole)}
+                className="text-[11px] text-teal-800 hover:text-teal-900 font-semibold cursor-pointer"
+              >
+                {isCustomRole ? 'Choose Preset Role' : '+ Custom Category'}
+              </button>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1">Display Order</label>
+            {isCustomRole ? (
               <input
-                type="number"
-                min="1"
-                value={formData.display_order ?? 1}
-                onChange={e => setFormData({ ...formData, display_order: Number(e.target.value) })}
-                className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
+                type="text"
+                value={customRoleText}
+                onChange={e => setCustomRoleText(e.target.value)}
+                placeholder="Enter custom committee role (e.g. Senior Editorial Fellow)"
+                className="w-full bg-white border border-teal-500 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20"
               />
-            </div>
+            ) : (
+              <select
+                value={formData.committee_role || 'Scientific Committee'}
+                onChange={e => setFormData({ ...formData, committee_role: e.target.value })}
+                className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
+              >
+                {combinedRoles.map(role => (
+                  <option key={role} value={role}>{role}</option>
+                ))}
+              </select>
+            )}
           </div>
 
           {/* Row 5: Biography */}

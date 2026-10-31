@@ -173,7 +173,7 @@ export const StripeCheckoutPage: React.FC = () => {
             <span>Guaranteed secure payment powered by Stripe</span>
           </div>
           <div className="text-[11px] text-slate-400 font-mono">
-            Merchant: SCINS MEDIA INTERNATIONAL • Estonia, Europe
+            Merchant: SCINS MEDIA INTERNATIONAL • 30 N Gould St Ste R, Sheridan, WY 82801, USA
           </div>
         </div>
       </div>

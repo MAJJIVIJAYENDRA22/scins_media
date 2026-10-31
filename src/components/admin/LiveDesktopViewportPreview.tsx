@@ -258,6 +258,14 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
   // Fallback Hero Image
   const resolvedHeroImage = data.hero_image?.trim() ? data.hero_image : DEFAULT_HERO;
 
+  const hasVenueData = Boolean(
+    data.venue?.trim() ||
+    data.venue_address?.trim() ||
+    data.venue_description?.trim() ||
+    data.venue_photo?.trim() ||
+    data.venue_maps_url?.trim()
+  );
+
   // Extract unique tracks
   const tracksList = ['All', ...Array.from(new Set((data.sessions || []).map((s) => s.track).filter(Boolean)))];
 
@@ -749,18 +757,20 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
                 {data.committee?.length || 0}
               </span>
             </button>
-            <button
-              id="tab-venue"
-              type="button"
-              onClick={() => setActiveTab('venue')}
-              className={`px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap text-xs ${
-                activeTab === 'venue'
-                  ? 'bg-teal-800 text-white font-bold shadow-2xs'
-                  : 'hover:bg-slate-100 text-slate-700'
-              }`}
-            >
-              Venue & Travel
-            </button>
+            {(hasVenueData || currentStep === 2 || currentStep === 14) && (
+              <button
+                id="tab-venue"
+                type="button"
+                onClick={() => setActiveTab('venue')}
+                className={`px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap text-xs ${
+                  activeTab === 'venue'
+                    ? 'bg-teal-800 text-white font-bold shadow-2xs'
+                    : 'hover:bg-slate-100 text-slate-700'
+                }`}
+              >
+                Venue & Travel
+              </button>
+            )}
           </div>
 
           {/* 3. BODY VIEWPORT CONTENT BASED ON ACTIVE TAB */}
@@ -898,90 +908,93 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
                 )}
 
                 {/* Presidential Welcome Letter & Exhibitor Carousel Preview */}
-                <div className="space-y-3">
-                  {data.welcome_speaker_name && (
-                    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
-                      <div className="flex items-center space-x-3">
-                        {data.welcome_speaker_image ? (
-                          <img
-                            src={data.welcome_speaker_image}
-                            alt={data.welcome_speaker_name}
-                            className="w-12 h-12 rounded-2xl object-cover border border-slate-300 shadow-2xs shrink-0"
-                            onError={(e) => {
-                              (e.target as HTMLElement).style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          <div className="w-12 h-12 rounded-2xl bg-teal-100 text-teal-800 border border-teal-200 flex items-center justify-center font-bold text-sm shrink-0">
-                            {data.welcome_speaker_name.charAt(0)}
+                {(Boolean(data.welcome_speaker_name?.trim() || data.welcome_message?.trim()) ||
+                  Boolean(data.exhibitor_message?.trim() || data.exhibitor_image?.trim() || (data.exhibitor_speaker_name?.trim() && data.exhibitor_speaker_name !== 'Confirmed Industry Exhibitors') || (data.exhibitor_heading?.trim() && data.exhibitor_heading !== 'Global Industry Leaders & Technology Showcase' && data.exhibitor_heading !== 'Industry Exhibitors' && data.exhibitor_heading !== 'Industry Exhibitors & Technology Showcase'))) && (
+                  <div className="space-y-3">
+                    {Boolean(data.welcome_speaker_name?.trim() || data.welcome_message?.trim()) && (
+                      <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
+                        <div className="flex items-center space-x-3">
+                          {data.welcome_speaker_image ? (
+                            <img
+                              src={data.welcome_speaker_image}
+                              alt={data.welcome_speaker_name || 'Speaker'}
+                              className="w-12 h-12 rounded-2xl object-cover border border-slate-300 shadow-2xs shrink-0"
+                              onError={(e) => {
+                                (e.target as HTMLElement).style.display = 'none';
+                              }}
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-2xl bg-teal-100 text-teal-800 border border-teal-200 flex items-center justify-center font-bold text-sm shrink-0">
+                              {(data.welcome_speaker_name || 'W').charAt(0)}
+                            </div>
+                          )}
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
+                              {data.welcome_heading || 'Presidential Welcome Address'}
+                            </div>
+                            <div className="font-bold text-xs text-slate-900">{data.welcome_speaker_name || 'Conference Chair'}</div>
+                            <div className="text-[11px] text-slate-500">
+                              {data.welcome_speaker_role ? `${data.welcome_speaker_role} • ` : ''}{data.welcome_speaker_title}
+                            </div>
+                          </div>
+                        </div>
+                        {data.welcome_message && (
+                          <p className="text-xs text-slate-700 leading-relaxed italic bg-white p-3 rounded-xl border border-slate-200">
+                            "{data.welcome_message}"
+                          </p>
+                        )}
+                        {data.welcome_footer_text && (
+                          <div className="text-[10px] text-slate-400 font-medium text-right">
+                            — {data.welcome_footer_text}
                           </div>
                         )}
-                        <div>
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
-                            {data.welcome_heading || 'Presidential Welcome Address'}
-                          </div>
-                          <div className="font-bold text-xs text-slate-900">{data.welcome_speaker_name}</div>
-                          <div className="text-[11px] text-slate-500">
-                            {data.welcome_speaker_role ? `${data.welcome_speaker_role} • ` : ''}{data.welcome_speaker_title}
-                          </div>
-                        </div>
                       </div>
-                      {data.welcome_message && (
-                        <p className="text-xs text-slate-700 leading-relaxed italic bg-white p-3 rounded-xl border border-slate-200">
-                          "{data.welcome_message}"
-                        </p>
-                      )}
-                      {data.welcome_footer_text && (
-                        <div className="text-[10px] text-slate-400 font-medium text-right">
-                          — {data.welcome_footer_text}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                    )}
 
-                  {/* Industry Exhibitor Preview Card */}
-                  {(data.exhibitor_speaker_name || data.exhibitor_heading) && (
-                    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
-                      <div className="flex items-center space-x-3">
-                        {data.exhibitor_image ? (
-                          <img
-                            src={data.exhibitor_image}
-                            alt={data.exhibitor_speaker_name || 'Exhibitor'}
-                            className="w-12 h-12 rounded-2xl object-cover border border-slate-300 shadow-2xs shrink-0"
-                            onError={(e) => {
-                              (e.target as HTMLElement).style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          <div className="w-12 h-12 rounded-2xl bg-teal-100 text-teal-800 border border-teal-200 flex items-center justify-center font-bold text-sm shrink-0">
-                            <Building2 className="w-6 h-6 text-teal-700" />
+                    {/* Industry Exhibitor Preview Card */}
+                    {Boolean(data.exhibitor_message?.trim() || data.exhibitor_image?.trim() || (data.exhibitor_speaker_name?.trim() && data.exhibitor_speaker_name !== 'Confirmed Industry Exhibitors') || (data.exhibitor_heading?.trim() && data.exhibitor_heading !== 'Global Industry Leaders & Technology Showcase' && data.exhibitor_heading !== 'Industry Exhibitors' && data.exhibitor_heading !== 'Industry Exhibitors & Technology Showcase')) && (
+                      <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
+                        <div className="flex items-center space-x-3">
+                          {data.exhibitor_image ? (
+                            <img
+                              src={data.exhibitor_image}
+                              alt={data.exhibitor_speaker_name || 'Exhibitor'}
+                              className="w-12 h-12 rounded-2xl object-cover border border-slate-300 shadow-2xs shrink-0"
+                              onError={(e) => {
+                                (e.target as HTMLElement).style.display = 'none';
+                              }}
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-2xl bg-teal-100 text-teal-800 border border-teal-200 flex items-center justify-center font-bold text-sm shrink-0">
+                              <Building2 className="w-6 h-6 text-teal-700" />
+                            </div>
+                          )}
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
+                              {data.exhibitor_heading || 'Industry Exhibitors'}
+                            </div>
+                            <div className="font-bold text-xs text-slate-900">
+                              {data.exhibitor_speaker_name || 'Confirmed Industry Exhibitors'}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {data.exhibitor_speaker_role ? `${data.exhibitor_speaker_role} • ` : ''}{data.exhibitor_speaker_title}
+                            </div>
+                          </div>
+                        </div>
+                        {data.exhibitor_message && (
+                          <p className="text-xs text-slate-700 leading-relaxed italic bg-white p-3 rounded-xl border border-slate-200">
+                            "{data.exhibitor_message}"
+                          </p>
+                        )}
+                        {data.exhibitor_footer_text && (
+                          <div className="text-[10px] text-slate-400 font-medium text-right">
+                            — {data.exhibitor_footer_text}
                           </div>
                         )}
-                        <div>
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
-                            {data.exhibitor_heading || 'Industry Exhibitors'}
-                          </div>
-                          <div className="font-bold text-xs text-slate-900">
-                            {data.exhibitor_speaker_name || 'Confirmed Industry Exhibitors'}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            {data.exhibitor_speaker_role ? `${data.exhibitor_speaker_role} • ` : ''}{data.exhibitor_speaker_title}
-                          </div>
-                        </div>
                       </div>
-                      {data.exhibitor_message && (
-                        <p className="text-xs text-slate-700 leading-relaxed italic bg-white p-3 rounded-xl border border-slate-200">
-                          "{data.exhibitor_message}"
-                        </p>
-                      )}
-                      {data.exhibitor_footer_text && (
-                        <div className="text-[10px] text-slate-400 font-medium text-right">
-                          — {data.exhibitor_footer_text}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Important Dates & Deadlines Matrix */}
                 <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-2.5">
@@ -1368,43 +1381,45 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
                 </div>
 
                 {/* Committee Roster */}
-                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold text-slate-900 font-display">
-                      Organizing Committee & Chairs ({data.committee?.length || 0})
-                    </div>
-                    <span className="text-[10px] text-slate-500">Peer-Review Board</span>
-                  </div>
-
-                  <div
-                    className={`grid gap-2.5 max-h-56 overflow-y-auto pr-1 ${
-                      device === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
-                    }`}
-                  >
-                    {(data.committee || []).map((mem, mIdx) => (
-                      <div
-                        key={mIdx}
-                        className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center space-x-2.5 text-xs"
-                      >
-                        <img
-                          src={mem.photo_url}
-                          alt={mem.name}
-                          className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src =
-                              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80';
-                          }}
-                        />
-                        <div className="min-w-0">
-                          <div className="font-bold text-slate-900 truncate text-[11px]">{mem.name}</div>
-                          <div className="text-[9px] text-teal-800 font-bold truncate">{mem.committee_role}</div>
-                          <div className="text-[9px] text-slate-500 truncate">{mem.institution}</div>
-                          <div className="text-[8px] text-slate-400 truncate">{mem.country}</div>
-                        </div>
+                {data.committee && data.committee.length > 0 && (
+                  <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-bold text-slate-900 font-display">
+                        Organizing Committee & Chairs ({data.committee.length})
                       </div>
-                    ))}
+                      <span className="text-[10px] text-slate-500">Peer-Review Board</span>
+                    </div>
+
+                    <div
+                      className={`grid gap-2.5 max-h-56 overflow-y-auto pr-1 ${
+                        device === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+                      }`}
+                    >
+                      {data.committee.map((mem, mIdx) => (
+                        <div
+                          key={mIdx}
+                          className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center space-x-2.5 text-xs"
+                        >
+                          <img
+                            src={mem.photo_url}
+                            alt={mem.name}
+                            className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src =
+                                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80';
+                            }}
+                          />
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate text-[11px]">{mem.name}</div>
+                            <div className="text-[9px] text-teal-800 font-bold truncate">{mem.committee_role}</div>
+                            <div className="text-[9px] text-slate-500 truncate">{mem.institution}</div>
+                            <div className="text-[8px] text-slate-400 truncate">{mem.country}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Sponsors Preview */}
                 {data.sponsors && data.sponsors.length > 0 && (
@@ -1446,10 +1461,10 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
 
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
                     <div className="text-xs font-bold text-slate-900">
-                      {data.venue || 'International Convention Center'}
+                      {data.venue || data.venue_address || [data.city, data.country].filter(Boolean).join(', ') || 'Venue & Destination'}
                     </div>
                     <div className="text-xs text-slate-600">
-                      {data.venue_address || `${data.city}, ${data.country}`}
+                      {data.venue_address || [data.city, data.country].filter(Boolean).join(', ')}
                     </div>
                     <div className="text-[11px] text-teal-800 font-semibold pt-1">
                       Timezone: {data.timezone || 'UTC'}

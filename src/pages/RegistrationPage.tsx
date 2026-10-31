@@ -25,7 +25,7 @@ import { INITIAL_CONFERENCES, REGISTRATION_CATEGORIES } from '../data/initialDat
 import { api } from '../services/api';
 import { StripePaymentSection } from '../components/StripePaymentSection';
 import { isConferenceCompleted } from '../utils/dateUtils';
-import { getTierSchedules, getCategoryTierPrice } from '../utils/pricingTiers';
+import { getTierSchedules, getCategoryTierPrice, CURRENCY_SYMBOLS, getCurrencySymbol, getAvailableCurrenciesForConference } from '../utils/pricingTiers';
 
 interface RegistrationPageProps {
   initialConferenceSlug?: string;
@@ -146,7 +146,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
     return undefined;
   }, [initialConferenceSlug, conference?.slug]);
 
-  const isLocked = Boolean(lockConference || conference || initialConferenceSlug);
+  const isLocked = Boolean(lockConference || conference || initialConferenceSlug || routeSlug);
 
   const [selectedConferenceId, setSelectedConferenceId] = useState<number>(() => {
     if (conference?.id) return conference.id;
@@ -237,12 +237,8 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
   }, []);
 
   // Currency Selection (display + charge currency for the registration table)
-  const [currency, setCurrency] = useState<'EUR' | 'USD' | 'GBP'>('EUR');
-  const CURRENCY_RATES: Record<'EUR' | 'USD' | 'GBP', number> = { EUR: 1, USD: 1.08, GBP: 0.85 };
-  const CURRENCY_SYMBOLS: Record<'EUR' | 'USD' | 'GBP', string> = { EUR: '€', USD: '$', GBP: '£' };
-  const rate = CURRENCY_RATES[currency];
-  const sym = CURRENCY_SYMBOLS[currency];
-  const convert = (amount: number) => Math.round(amount * rate);
+  const [currency, setCurrency] = useState<string>('USD');
+  const sym = getCurrencySymbol(currency);
 
   // Payment States
   const [paymentGateway, setPaymentGateway] = useState<'stripe' | 'paypal' | 'wire'>('stripe');
@@ -391,8 +387,12 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
     const confId = Number(activeConference.id);
 
     // If conference object already includes populated categories for this conference, use them
-    const embeddedCats = activeConference.categories?.filter(c => Number(c.conference_id) === confId);
-    if (embeddedCats && embeddedCats.length > 0) {
+    const embeddedCats = activeConference.categories && activeConference.categories.length > 0
+      ? activeConference.categories
+          .filter(c => !c.conference_id || Number(c.conference_id) === confId)
+          .map(c => ({ ...c, conference_id: confId }))
+      : [];
+    if (embeddedCats.length > 0) {
       setDynamicCategories(embeddedCats);
       setIsLoadingCategories(false);
       return;
@@ -403,19 +403,33 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
       .then(cats => {
         if (!active) return;
         const validCats = Array.isArray(cats)
-          ? cats.filter(c => Number(c.conference_id) === confId)
+          ? cats
+              .filter(c => !c.conference_id || Number(c.conference_id) === confId)
+              .map(c => ({ ...c, conference_id: confId }))
           : [];
-        setDynamicCategories(validCats);
+        if (validCats.length > 0) {
+          setDynamicCategories(validCats);
+        } else if (activeConference.categories && activeConference.categories.length > 0) {
+          setDynamicCategories(activeConference.categories.map(c => ({ ...c, conference_id: confId })));
+        } else {
+          const staticCats = REGISTRATION_CATEGORIES.filter(c => Number(c.conference_id) === confId);
+          setDynamicCategories(
+            staticCats.length > 0
+              ? staticCats
+              : REGISTRATION_CATEGORIES.slice(0, 4).map(c => ({ ...c, id: Number(`${confId}${c.id}`), conference_id: confId }))
+          );
+        }
       })
       .catch((err) => {
         if (!active) return;
         console.warn('API error loading registration categories for conf', confId, err);
         // Fallback strictly to static categories belonging to THIS conference
         const staticCats = REGISTRATION_CATEGORIES.filter(c => Number(c.conference_id) === confId);
-        setDynamicCategories(staticCats);
-        if (staticCats.length === 0) {
-          setCategoriesError('Unable to load registration categories for this conference.');
-        }
+        setDynamicCategories(
+          staticCats.length > 0
+            ? staticCats
+            : (activeConference.categories || REGISTRATION_CATEGORIES.slice(0, 4).map(c => ({ ...c, id: Number(`${confId}${c.id}`), conference_id: confId })))
+        );
       })
       .finally(() => {
         if (active) setIsLoadingCategories(false);
@@ -430,45 +444,74 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
     const confId = Number(activeConference?.id);
     if (!confId) return [];
 
-    const rawCats = (dynamicCategories !== null)
-      ? dynamicCategories.filter(c => Number(c.conference_id) === confId)
-      : (activeConference?.categories && activeConference.categories.length > 0)
-        ? activeConference.categories.filter(c => Number(c.conference_id) === confId)
-        : REGISTRATION_CATEGORIES.filter(c => Number(c.conference_id) === confId);
+    let rawCats: RegistrationCategory[] = [];
+    if (dynamicCategories !== null && dynamicCategories.length > 0) {
+      rawCats = dynamicCategories
+        .filter(c => !c.conference_id || Number(c.conference_id) === confId)
+        .map(c => ({ ...c, conference_id: confId }));
+      if (rawCats.length === 0) rawCats = dynamicCategories.map(c => ({ ...c, conference_id: confId }));
+    } else if (activeConference?.categories && activeConference.categories.length > 0) {
+      rawCats = activeConference.categories
+        .filter(c => !c.conference_id || Number(c.conference_id) === confId)
+        .map(c => ({ ...c, conference_id: confId }));
+      if (rawCats.length === 0) rawCats = activeConference.categories.map(c => ({ ...c, conference_id: confId }));
+    } else {
+      const filteredStatic = REGISTRATION_CATEGORIES.filter(c => Number(c.conference_id) === confId);
+      rawCats = filteredStatic.length > 0
+        ? filteredStatic
+        : REGISTRATION_CATEGORIES.slice(0, 4).map(c => ({ ...c, id: Number(`${confId}${c.id}`), conference_id: confId }));
+    }
 
-    return rawCats.map(c => {
-      const stdPrice = Number(c.tier3_price ?? c.price ?? c.standard_fee ?? c.industry_price ?? 799);
-      const earlyPrice = Number(c.tier1_price ?? c.early_bird_price ?? c.early_bird_fee ?? c.academic_price ?? (stdPrice > 100 ? stdPrice - 100 : stdPrice));
-      const midPrice = Number(c.tier2_price ?? Math.round((earlyPrice + stdPrice) / 2));
-      return {
-        ...c,
-        price: stdPrice,
-        standard_fee: stdPrice,
-        tier3_price: stdPrice,
-        early_bird_price: earlyPrice,
-        early_bird_fee: earlyPrice,
-        tier1_price: earlyPrice,
-        tier2_price: midPrice,
-        tier1_label: c.tier1_label || activeConference?.tier1_name || 'Early Bird Price',
-        tier2_label: c.tier2_label || activeConference?.tier2_name || 'First Call Price',
-        tier3_label: c.tier3_label || activeConference?.tier3_name || 'Final Call Registration',
-        tier1_start_date: c.tier1_start_date || activeConference?.tier1_start_date || '',
-        tier1_end_date: c.tier1_end_date || activeConference?.tier1_end_date || activeConference?.early_bird_deadline || '',
-        tier2_start_date: c.tier2_start_date || activeConference?.tier2_start_date || '',
-        tier2_end_date: c.tier2_end_date || activeConference?.tier2_end_date || '',
-        tier3_start_date: c.tier3_start_date || activeConference?.tier3_start_date || '',
-        tier3_end_date: c.tier3_end_date || activeConference?.tier3_end_date || activeConference?.registration_deadline || '',
-        benefits: (c.benefits && c.benefits.length > 0)
-          ? c.benefits
-          : [
-            'Full access to all 20 scientific sessions & poster halls',
-            'Official delegate badge & printed abstracts handbook',
-            'Complimentary organic luncheon & coffee networking breaks',
-            'Certificate of Presentation / Continuing Education credits'
-          ]
-      };
-    });
+    return rawCats
+      .filter(c => c.is_active !== false)
+      .map((c, idx) => {
+        const stdPrice = Number(c.tier3_price ?? c.price ?? c.standard_fee ?? c.industry_price ?? 799);
+        const earlyPrice = Number(c.tier1_price ?? c.early_bird_price ?? c.early_bird_fee ?? c.academic_price ?? (stdPrice > 100 ? stdPrice - 100 : stdPrice));
+        const midPrice = Number(c.tier2_price ?? Math.round((earlyPrice + stdPrice) / 2));
+        return {
+          ...c,
+          id: c.id || (idx + 1),
+          conference_id: confId,
+          price: stdPrice,
+          standard_fee: stdPrice,
+          tier3_price: stdPrice,
+          early_bird_price: earlyPrice,
+          early_bird_fee: earlyPrice,
+          tier1_price: earlyPrice,
+          tier2_price: midPrice,
+          currency_prices: c.currency_prices,
+          tier1_label: c.tier1_label || activeConference?.tier1_name || 'Early Bird Price',
+          tier2_label: c.tier2_label || activeConference?.tier2_name || 'First Call Price',
+          tier3_label: c.tier3_label || activeConference?.tier3_name || 'Final Call Registration',
+          tier1_start_date: c.tier1_start_date || activeConference?.tier1_start_date || '',
+          tier1_end_date: c.tier1_end_date || activeConference?.tier1_end_date || activeConference?.early_bird_deadline || '',
+          tier2_start_date: c.tier2_start_date || activeConference?.tier2_start_date || '',
+          tier2_end_date: c.tier2_end_date || activeConference?.tier2_end_date || '',
+          tier3_start_date: c.tier3_start_date || activeConference?.tier3_start_date || '',
+          tier3_end_date: c.tier3_end_date || activeConference?.tier3_end_date || activeConference?.registration_deadline || '',
+          benefits: (c.benefits && c.benefits.length > 0)
+            ? c.benefits
+            : [
+              'Full access to all 20 scientific sessions & poster halls',
+              'Official delegate badge & printed abstracts handbook',
+              'Complimentary organic luncheon & coffee networking breaks',
+              'Certificate of Presentation / Continuing Education credits'
+            ]
+        };
+      });
   }, [activeConference, dynamicCategories]);
+
+  // Dynamically available currencies configured for this conference
+  const availableCurrencies = useMemo(() => {
+    const list = getAvailableCurrenciesForConference(categoriesList);
+    return list.length > 0 ? list : ['USD', 'EUR', 'GBP'];
+  }, [categoriesList]);
+
+  useEffect(() => {
+    if (availableCurrencies.length > 0 && !availableCurrencies.includes(currency)) {
+      setCurrency(availableCurrencies[0]);
+    }
+  }, [availableCurrencies, currency]);
 
   // Dynamic Registration Pricing & Early Bird Schedules with Automatic Tier Switching
   const tierSchedules = useMemo(() => {
@@ -642,28 +685,27 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
 
   // Admin-configured accommodation rate per night
   const adminAccommodationRate = Number(activeConference?.accommodation_price_per_day) || 120;
-  const accommodationRatePerDay = convert(adminAccommodationRate);
+  const accommodationRatePerDay = adminAccommodationRate;
   const accommodationTotal = accommodationRequired ? accommodationDays * accommodationRatePerDay : 0;
 
   // Breakdown items with admin-configured prices, selected quantities, and category subtotals based on active tier
   const categoryItems = useMemo(() => {
     return selectedCategories.map(cat => {
-      const baseFee = getCategoryTierPrice(cat, tierSchedules.activeTier);
-      const convertedUnitFee = convert(baseFee);
+      const unitFee = getCategoryTierPrice(cat, tierSchedules.activeTier, currency);
       const qty = categoryQuantities[cat.id] || 0;
-      const subtotal = convertedUnitFee * qty;
+      const subtotal = unitFee * qty;
       return {
         id: cat.id,
         name: cat.name,
-        basePrice: baseFee,
-        price: convertedUnitFee, // unit price
+        basePrice: unitFee,
+        price: unitFee, // unit price
         quantity: qty,
         subtotal: subtotal,
         tier: tierSchedules.activeTier,
         tierName: tierSchedules.activeTierName
       };
     });
-  }, [selectedCategories, categoryQuantities, rate, tierSchedules]);
+  }, [selectedCategories, categoryQuantities, currency, tierSchedules]);
 
   const passesSubtotal = categoryItems.reduce((acc, item) => acc + item.subtotal, 0);
   const totalAmount = passesSubtotal + accommodationTotal;
@@ -990,15 +1032,15 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                   CHOOSE YOUR CURRENCY
                 </h3>
                 <div className="flex items-center justify-center md:justify-end gap-3 flex-wrap sm:flex-nowrap">
-                  {(['EUR', 'USD', 'GBP'] as const).map(cur => (
+                  {availableCurrencies.map(cur => (
                     <button
                       key={cur}
                       type="button"
                       onClick={() => setCurrency(cur)}
-                      className="flex items-center justify-between gap-6 pl-5 pr-2 py-2 rounded-full text-white text-sm font-semibold cursor-pointer transition-transform hover:scale-[1.02] shadow-xs shrink-0"
-                      style={{ background: 'linear-gradient(90deg, #0A2540 0%, #0E7490 100%)', minWidth: '150px' }}
+                      className="flex items-center justify-between gap-4 pl-4 pr-2 py-2 rounded-full text-white text-sm font-semibold cursor-pointer transition-transform hover:scale-[1.02] shadow-xs shrink-0"
+                      style={{ background: 'linear-gradient(90deg, #0A2540 0%, #0E7490 100%)', minWidth: '130px' }}
                     >
-                      <span>{cur === 'EUR' ? 'EURO' : cur}</span>
+                      <span>{cur === 'EUR' ? 'EURO (€)' : `${cur} (${getCurrencySymbol(cur)})`}</span>
                       <span
                         className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${currency === cur ? 'border-teal-300' : 'border-white/70'
                           }`}
@@ -1195,10 +1237,10 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                           {categoriesList.map((cat, idx) => {
                             const qty = categoryQuantities[cat.id] || 0;
                             const isSelected = qty > 0;
-                            const t1 = convert(getCategoryTierPrice(cat, 'tier1'));
-                            const t2 = convert(getCategoryTierPrice(cat, 'tier2'));
-                            const t3 = convert(getCategoryTierPrice(cat, 'tier3'));
-                            const activeRate = convert(getCategoryTierPrice(cat, tierSchedules.activeTier));
+                            const t1 = getCategoryTierPrice(cat, 'tier1', currency);
+                            const t2 = getCategoryTierPrice(cat, 'tier2', currency);
+                            const t3 = getCategoryTierPrice(cat, 'tier3', currency);
+                            const activeRate = getCategoryTierPrice(cat, tierSchedules.activeTier, currency);
                             const subtotal = activeRate * qty;
                             const maxLimit = getCategoryLimit(cat);
 

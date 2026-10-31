@@ -230,6 +230,11 @@ export const api = {
     fetchJson<CommitteeMember>(`${API_BASE}/committee/${id}`, {
       method: 'DELETE'
     }),
+  reorderCommitteeMembers: (items: { id: number; display_order: number; conference_id?: number }[]) =>
+    fetchJson<{ success: boolean; message: string }>(`${API_BASE}/committee/reorder`, {
+      method: 'PUT',
+      body: JSON.stringify({ items })
+    }),
 
   // Speakers
   getSpeakers: (params?: { conferenceId?: number; search?: string; type?: string; status?: string }) => {

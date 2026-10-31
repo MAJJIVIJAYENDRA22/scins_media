@@ -23,7 +23,7 @@ import https from 'https';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import { rateLimit } from 'express-rate-limit';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
 import csurf from 'csurf';
 import helmet from 'helmet';
@@ -88,6 +88,7 @@ import {
   ScheduleItem,
   Registration,
   RegistrationCategory,
+  CurrencyPriceEntry,
   AbstractSubmission,
   ProposalSubmission,
   AuditLog,
@@ -100,7 +101,7 @@ import {
   TermsContent
 } from './src/types/index.ts';
 import { generateAbstractPdf } from './src/utils/abstractPdfGenerator.ts';
-import { getTierSchedules, getCategoryTierPrice } from './src/utils/pricingTiers.ts';
+import { getTierSchedules, getCategoryTierPrice, getCategoryCurrencyPrice } from './src/utils/pricingTiers.ts';
 
 // In-Memory Data Store (Synchronized with MySQL schema when DB credentials are configured)
 const LOCAL_CONFERENCES_FILE = path.join(process.cwd(), 'database', 'local_conferences.json');
@@ -173,6 +174,31 @@ function normalizeCategoryData(c: any, confId: number, idx: number): Registratio
           'Official certificate of participation'
         ]);
 
+  // Normalize multi-currency pricing entries
+  let currencyPrices: CurrencyPriceEntry[] = [];
+  if (Array.isArray(c.currency_prices) && c.currency_prices.length > 0) {
+    currencyPrices = c.currency_prices.map((cp: any) => {
+      const p = Number(cp.price ?? cp.tier3_price ?? standardPrice) || standardPrice;
+      const eb = Number(cp.early_bird_price ?? cp.tier1_price ?? (p > 100 ? p - 100 : p)) || (p > 100 ? p - 100 : p);
+      const t2 = Number(cp.tier2_price ?? Math.round((eb + p) / 2)) || Math.round((eb + p) / 2);
+      return {
+        currency: (cp.currency || 'USD').toUpperCase().trim(),
+        price: p,
+        early_bird_price: eb,
+        tier1_price: eb,
+        tier2_price: t2,
+        tier3_price: p
+      };
+    });
+  } else {
+    // Populate defaults for USD, EUR, GBP
+    currencyPrices = [
+      { currency: 'USD', price: standardPrice, early_bird_price: earlyPrice, tier1_price: earlyPrice, tier2_price: midPrice, tier3_price: standardPrice },
+      { currency: 'EUR', price: standardPrice, early_bird_price: earlyPrice, tier1_price: earlyPrice, tier2_price: midPrice, tier3_price: standardPrice },
+      { currency: 'GBP', price: standardPrice, early_bird_price: earlyPrice, tier1_price: earlyPrice, tier2_price: midPrice, tier3_price: standardPrice }
+    ];
+  }
+
   return {
     ...c,
     id: Number(c.id) || (idx + 1),
@@ -200,6 +226,7 @@ function normalizeCategoryData(c: any, confId: number, idx: number): Registratio
     tier2_end_date: c.tier2_end_date || '',
     tier3_start_date: c.tier3_start_date || '',
     tier3_end_date: c.tier3_end_date || '',
+    currency_prices: currencyPrices,
     payment_gateway_link: c.payment_gateway_link || '',
     is_active: c.is_active !== undefined ? Boolean(c.is_active) : true,
     display_order: Number(c.display_order ?? (idx + 1)),
@@ -790,7 +817,8 @@ async function ensureConferenceColumns(poolOrConn?: any) {
     { name: 'tier2_start_date', type: 'VARCHAR(50) NULL' },
     { name: 'tier2_end_date', type: 'VARCHAR(50) NULL' },
     { name: 'tier3_start_date', type: 'VARCHAR(50) NULL' },
-    { name: 'tier3_end_date', type: 'VARCHAR(50) NULL' }
+    { name: 'tier3_end_date', type: 'VARCHAR(50) NULL' },
+    { name: 'currency_prices', type: 'JSON NULL' }
   ];
   for (const col of catCols) {
     try {
@@ -823,7 +851,10 @@ async function ensureConferenceColumns(poolOrConn?: any) {
     'ALTER TABLE registrations ADD COLUMN check_out_date VARCHAR(50) NULL',
     'ALTER TABLE registrations ADD COLUMN accommodation_rate DECIMAL(10, 2) DEFAULT 0',
     'ALTER TABLE registrations ADD COLUMN accommodation_amount DECIMAL(10, 2) DEFAULT 0',
-    'ALTER TABLE registrations ADD COLUMN billing_address TEXT NULL'
+    'ALTER TABLE registrations ADD COLUMN billing_address TEXT NULL',
+    'ALTER TABLE conferences MODIFY COLUMN abstract_deadline DATE NULL',
+    'ALTER TABLE conferences MODIFY COLUMN early_bird_deadline DATE NULL',
+    'ALTER TABLE conferences MODIFY COLUMN registration_deadline DATE NULL'
   ];
   for (const sql of mediaAlters) {
     try {
@@ -906,10 +937,11 @@ async function seedInitialConferencesToMysql() {
     console.warn('[Seed Conferences Check Notice]:', err.message);
   }
 
-  // 2. Committee Members (if empty)
+  // 2. Committee Members (only seed on fresh database bootstrap when conferences was also empty)
   try {
+    const [cCnt]: any = await mysqlPool.query('SELECT COUNT(*) as count FROM conferences');
     const [commCnt]: any = await mysqlPool.query('SELECT COUNT(*) as count FROM committee_members');
-    if ((commCnt?.[0]?.count ?? 0) === 0 && COMMITTEE_MEMBERS.length > 0) {
+    if ((cCnt?.[0]?.count ?? 0) === 0 && (commCnt?.[0]?.count ?? 0) === 0 && COMMITTEE_MEMBERS.length > 0) {
       for (let idx = 0; idx < COMMITTEE_MEMBERS.length; idx++) {
         const m = COMMITTEE_MEMBERS[idx];
         await mysqlPool.query(
@@ -1733,9 +1765,9 @@ async function loadDatabaseFromMysql() {
         speakers_description: r.speakers_description || '',
         journal_logo_url: r.journal_logo_url || '',
         accommodation_price_per_day: Number(r.accommodation_price_per_day) || 120,
-        hotel_name: r.hotel_name || 'Official Partner Hotel',
-        support_email: r.support_email || 'scinsmedia@gmail.com',
-        support_phone: r.support_phone || '+1 (415) 800-3490 (Secretariat Desk)',
+        hotel_name: r.hotel_name || '',
+        support_email: r.support_email || '',
+        support_phone: r.support_phone || '',
         support_label: r.support_label || '',
         support_turnaround: r.support_turnaround || '',
         secretariat_section_title: r.secretariat_section_title || '',
@@ -1758,7 +1790,7 @@ async function loadDatabaseFromMysql() {
 
       try {
         const [commRows]: any = await mysqlPool.query('SELECT * FROM committee_members ORDER BY display_order ASC, id ASC');
-        if (Array.isArray(commRows) && commRows.length > 0) {
+        if (Array.isArray(commRows)) {
           db.committee = commRows.map((m: any) => ({
             id: Number(m.id),
             conference_id: Number(m.conference_id),
@@ -1876,7 +1908,8 @@ async function loadDatabaseFromMysql() {
             tier2_start_date: formatDateStr(c.tier2_start_date),
             tier2_end_date: formatDateStr(c.tier2_end_date),
             tier3_start_date: formatDateStr(c.tier3_start_date),
-            tier3_end_date: formatDateStr(c.tier3_end_date)
+            tier3_end_date: formatDateStr(c.tier3_end_date),
+            currency_prices: parseJsonSafe<any[]>(c.currency_prices, [])
           }));
         }
       } catch (err: any) {
@@ -2703,7 +2736,7 @@ async function startServer() {
       return res.sendFile(robotsPath);
     }
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.send("User-agent: *\nAllow: /\nAllow: /conferences\nAllow: /about\nAllow: /contact\nAllow: /terms\nAllow: /uploads/\nDisallow: /api/\nDisallow: /database/\n\nSitemap: https://scinsmedia.com/sitemap.xml\n");
+    res.send("User-agent: *\nAllow: /\nAllow: /conferences\nAllow: /about\nAllow: /contact\nAllow: /terms\nAllow: /uploads/\nDisallow: /api/\nDisallow: /database/\nDisallow: /admin\nDisallow: /login\nDisallow: /checkout/\n\nSitemap: https://scinsmedia.com/sitemap.xml\n");
   });
 
   // Technical SEO: Dynamic XML Sitemap with Live Conference URLs (Strictly Public)
@@ -2714,6 +2747,7 @@ async function startServer() {
       { loc: 'https://scinsmedia.com/conferences', priority: '0.9', changefreq: 'daily' },
       { loc: 'https://scinsmedia.com/about', priority: '0.8', changefreq: 'weekly' },
       { loc: 'https://scinsmedia.com/contact', priority: '0.7', changefreq: 'monthly' },
+      { loc: 'https://scinsmedia.com/register', priority: '0.8', changefreq: 'daily' },
       { loc: 'https://scinsmedia.com/terms', priority: '0.5', changefreq: 'monthly' }
     ];
 
@@ -3319,6 +3353,9 @@ const adminLoginRateLimiter = rateLimit({
             country: r.country || '',
             venue: r.venue || '',
             venue_address: r.venue_address || '',
+            venue_photo: r.venue_photo || '',
+            venue_maps_url: r.venue_maps_url || '',
+            venue_description: r.venue_description || '',
             timezone: r.timezone || 'UTC',
             start_date: formatDateStr(r.start_date),
             end_date: formatDateStr(r.end_date),
@@ -3366,9 +3403,9 @@ const adminLoginRateLimiter = rateLimit({
             speakers_description: r.speakers_description || '',
             journal_logo_url: r.journal_logo_url || '',
             accommodation_price_per_day: Number(r.accommodation_price_per_day) || 120,
-            hotel_name: r.hotel_name || 'Official Partner Hotel',
-            support_email: r.support_email || 'scinsmedia@gmail.com',
-            support_phone: r.support_phone || '+1 (415) 800-3490 (Secretariat Desk)',
+            hotel_name: r.hotel_name || '',
+            support_email: r.support_email || '',
+            support_phone: r.support_phone || '',
             support_label: r.support_label || '',
             support_turnaround: r.support_turnaround || '',
             secretariat_section_title: r.secretariat_section_title || '',
@@ -3422,7 +3459,7 @@ const adminLoginRateLimiter = rateLimit({
 
     const enrichedList = list.map(c => ({
       ...c,
-      committee: (Array.isArray(c.committee) && c.committee.length > 0) ? c.committee : db.committee.filter(m => m.conference_id === c.id),
+      committee: Array.isArray(c.committee) ? c.committee : db.committee.filter(m => m.conference_id === c.id),
       speakers: (Array.isArray(c.speakers) && c.speakers.length > 0) ? c.speakers : db.speakers.filter(s => s.conference_id === c.id),
       sessions: (Array.isArray(c.sessions) && c.sessions.length > 0) ? c.sessions : db.sessions.filter(s => s.conference_id === c.id),
       categories: (Array.isArray(c.categories) && c.categories.length > 0) ? c.categories : db.categories.filter(cat => cat.conference_id === c.id),
@@ -3477,6 +3514,9 @@ const adminLoginRateLimiter = rateLimit({
             country: r.country || '',
             venue: r.venue || '',
             venue_address: r.venue_address || '',
+            venue_photo: r.venue_photo || '',
+            venue_maps_url: r.venue_maps_url || '',
+            venue_description: r.venue_description || '',
             timezone: r.timezone || 'UTC',
             start_date: formatDateStr(r.start_date),
             end_date: formatDateStr(r.end_date),
@@ -3524,9 +3564,9 @@ const adminLoginRateLimiter = rateLimit({
             speakers_description: r.speakers_description || '',
             journal_logo_url: r.journal_logo_url || '',
             accommodation_price_per_day: Number(r.accommodation_price_per_day) || 120,
-            hotel_name: r.hotel_name || 'Official Partner Hotel',
-            support_email: r.support_email || 'scinsmedia@gmail.com',
-            support_phone: r.support_phone || '+1 (415) 800-3490 (Secretariat Desk)',
+            hotel_name: r.hotel_name || '',
+            support_email: r.support_email || '',
+            support_phone: r.support_phone || '',
             support_label: r.support_label || '',
             support_turnaround: r.support_turnaround || '',
             secretariat_section_title: r.secretariat_section_title || '',
@@ -3557,7 +3597,7 @@ const adminLoginRateLimiter = rateLimit({
     if (mysqlPool) {
       try {
         const [cRows]: any = await mysqlPool.query('SELECT * FROM committee_members WHERE conference_id = ? ORDER BY display_order ASC, id ASC', [conf.id]);
-        if (Array.isArray(cRows) && cRows.length > 0) {
+        if (Array.isArray(cRows)) {
           confCommittee = cRows.map((m: any) => ({
             id: Number(m.id),
             conference_id: Number(m.conference_id),
@@ -3686,10 +3726,69 @@ const adminLoginRateLimiter = rateLimit({
       ? Math.max(...db.conferences.map(c => c.display_order ?? 0)) + 1 
       : 1;
 
+    // Helper to auto-generate slug from title
+    const generateSlugFromTitle = (title: string) => {
+      return (title || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-')
+        .substring(0, 80);
+    };
+
+    const isValidSlug = (s?: string) => {
+      return typeof s === 'string' && s.trim().length >= 3 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.trim());
+    };
+
+    // Auto-generate URL slug from title if not explicitly provided
+    let slug = (body.slug || '').trim();
+    if (!slug && body.title) {
+      slug = generateSlugFromTitle(body.title);
+    }
+    if (!slug) {
+      slug = `conference-${Date.now()}`;
+    }
+
+    // Require a valid, unique URL slug before allowing a new conference to be published live
+    const requestedStatus = body.status || 'draft';
+    if (requestedStatus === 'published') {
+      if (!isValidSlug(slug)) {
+        return res.status(400).json({
+          success: false,
+          message: 'A valid URL Identifier (Slug) is required to publish a conference live. URLs must contain only lowercase letters, numbers, and hyphens (minimum 3 characters).'
+        });
+      }
+
+      // Check uniqueness in memory
+      const isDuplicateMem = db.conferences.some(c => c.slug?.toLowerCase() === slug.toLowerCase());
+      if (isDuplicateMem) {
+        return res.status(400).json({
+          success: false,
+          message: `The URL Identifier (Slug) "${slug}" is already in use by another conference. Every conference must have a unique URL before going live.`
+        });
+      }
+
+      // Check uniqueness in MySQL if connected
+      if (mysqlPool) {
+        try {
+          const [existingSlugs]: any = await mysqlPool.query('SELECT id FROM conferences WHERE LOWER(slug) = ?', [slug.toLowerCase()]);
+          if (Array.isArray(existingSlugs) && existingSlugs.length > 0) {
+            return res.status(400).json({
+              success: false,
+              message: `The URL Identifier (Slug) "${slug}" is already in use by another conference in the database. Every conference must have a unique URL before going live.`
+            });
+          }
+        } catch (dbErr: any) {
+          console.warn('[MySQL Slug Uniqueness Check Notice]:', dbErr.message);
+        }
+      }
+    }
+
     const confData = {
       title: body.title || 'Untitled Scientific Congress',
       short_title: body.short_title || 'Congress 2026',
-      slug: body.slug || `conference-${Date.now()}`,
+      slug,
       conference_code: body.conference_code || `SCINS-CONF-${Date.now().toString().slice(-4)}`,
       theme: body.theme || 'Advancing Global Research',
       tagline: body.tagline || 'Pioneering Discovery',
@@ -3709,28 +3808,28 @@ const adminLoginRateLimiter = rateLimit({
       timezone: body.timezone || 'UTC',
       start_date: body.start_date || '2026-09-15',
       end_date: body.end_date || '2026-09-17',
-      abstract_deadline: body.abstract_deadline || '2026-07-31',
-      early_bird_deadline: body.early_bird_deadline || '2026-06-30',
-      registration_deadline: body.registration_deadline || '2026-09-01',
+      abstract_deadline: body.abstract_deadline || null,
+      early_bird_deadline: body.early_bird_deadline || null,
+      registration_deadline: body.registration_deadline || null,
       mode: body.mode || 'hybrid',
-      status: body.status || 'published',
+      status: requestedStatus,
       hero_image: body.hero_image || 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1600&q=80',
       logo_url: body.logo_url || '',
       flyer_url: body.flyer_url || '',
       sample_abstract_url: body.sample_abstract_url || '',
       featured_badge: body.featured_badge || 'Flagship Edition',
       display_order: typeof body.display_order === 'number' ? body.display_order : nextOrder,
-      welcome_heading: body.welcome_heading || 'Message from the General Chair',
+      welcome_heading: body.welcome_heading || '',
       welcome_message: body.welcome_message || '',
       welcome_speaker_name: body.welcome_speaker_name || '',
-      welcome_speaker_role: body.welcome_speaker_role || 'Conference Chair',
+      welcome_speaker_role: body.welcome_speaker_role || '',
       welcome_speaker_title: body.welcome_speaker_title || '',
       welcome_speaker_image: body.welcome_speaker_image || '',
       welcome_footer_text: body.welcome_footer_text || '',
-      exhibitor_heading: body.exhibitor_heading || 'Global Industry Leaders & Technology Showcase',
+      exhibitor_heading: body.exhibitor_heading || '',
       exhibitor_message: body.exhibitor_message || '',
-      exhibitor_speaker_name: body.exhibitor_speaker_name || 'Confirmed Industry Exhibitors',
-      exhibitor_speaker_role: body.exhibitor_speaker_role || 'Platinum & Gold Partners',
+      exhibitor_speaker_name: body.exhibitor_speaker_name || '',
+      exhibitor_speaker_role: body.exhibitor_speaker_role || '',
       exhibitor_speaker_title: body.exhibitor_speaker_title || '',
       exhibitor_image: body.exhibitor_image || '',
       exhibitor_footer_text: body.exhibitor_footer_text || '',
@@ -3754,8 +3853,8 @@ const adminLoginRateLimiter = rateLimit({
       journal_logo_url: body.journal_logo_url || '',
       hotel_name: body.hotel_name || 'Official Partner Hotel',
       accommodation_price_per_day: Number(body.accommodation_price_per_day) || 120,
-      support_email: body.support_email || 'scinsmedia@gmail.com',
-      support_phone: body.support_phone || '+1 (415) 800-3490 (Secretariat Desk)',
+      support_email: body.support_email || '',
+      support_phone: body.support_phone || '',
       support_label: body.support_label || '',
       support_turnaround: body.support_turnaround || '',
       secretariat_section_title: body.secretariat_section_title || '',
@@ -3799,7 +3898,7 @@ const adminLoginRateLimiter = rateLimit({
         [
           confData.title, confData.short_title, confData.slug, confData.conference_code, confData.theme, confData.tagline, confData.description, confData.detailed_about,
           confData.about_heading, JSON.stringify(confData.about_highlights), JSON.stringify(confData.gallery_images), confData.domain, confData.city, confData.country, confData.venue, confData.venue_address, confData.venue_photo, confData.venue_maps_url, confData.venue_description, confData.timezone,
-          formatDateSql(confData.start_date, '2026-09-01'), formatDateSql(confData.end_date, '2026-09-03'), formatDateSql(confData.abstract_deadline, '2026-07-31'), formatDateSql(confData.early_bird_deadline, '2026-06-30'), formatDateSql(confData.registration_deadline, '2026-08-15'), confData.mode, confData.status,
+          formatDateSql(confData.start_date, '2026-09-01'), formatDateSql(confData.end_date, '2026-09-03'), formatDateSql(confData.abstract_deadline, null), formatDateSql(confData.early_bird_deadline, null), formatDateSql(confData.registration_deadline, null), confData.mode, confData.status,
           confData.hero_image, confData.logo_url, confData.flyer_url, confData.sample_abstract_url, confData.featured_badge, confData.display_order,
           confData.welcome_heading, confData.welcome_message, confData.welcome_speaker_name, confData.welcome_speaker_role, confData.welcome_speaker_title, confData.welcome_speaker_image, confData.welcome_footer_text,
           confData.exhibitor_heading, confData.exhibitor_message, confData.exhibitor_speaker_name, confData.exhibitor_speaker_role, confData.exhibitor_speaker_title, confData.exhibitor_image, confData.exhibitor_footer_text,
@@ -3903,13 +4002,24 @@ const adminLoginRateLimiter = rateLimit({
           const cat = body.categories[cIdx];
           await conn.query(
             `INSERT INTO registration_categories (
-              conference_id, name, price, currency, early_bird_price, deadline, benefits, is_popular, display_order, payment_gateway_link, is_active
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              conference_id, name, price, currency, early_bird_price, deadline, benefits, is_popular, display_order, payment_gateway_link, is_active,
+              tier1_price, tier2_price, tier3_price, tier1_label, tier2_label, tier3_label, tier1_start_date, tier1_end_date, tier2_start_date, tier2_end_date, tier3_start_date, tier3_end_date, currency_prices
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               assignedId, cat.name || 'Delegate Pass', Number(cat.price || cat.standard_fee || 799), cat.currency || 'USD',
               Number(cat.early_bird_price || cat.early_bird_fee || 699), formatDateSql(cat.deadline || confData.early_bird_deadline, null),
               JSON.stringify(cat.benefits || []), Boolean(cat.is_popular), Number(cat.display_order || cIdx + 1),
-              cat.payment_gateway_link || '', cat.is_active !== false
+              cat.payment_gateway_link || '', cat.is_active !== false,
+              Number(cat.tier1_price ?? cat.early_bird_price ?? cat.price ?? 699),
+              Number(cat.tier2_price ?? Math.round(((Number(cat.early_bird_price) || 699) + (Number(cat.price) || 799)) / 2)),
+              Number(cat.tier3_price ?? cat.price ?? 799),
+              cat.tier1_label || 'Early Bird Price',
+              cat.tier2_label || 'First Call Price',
+              cat.tier3_label || 'Final Call Registration',
+              formatDateSql(cat.tier1_start_date), formatDateSql(cat.tier1_end_date),
+              formatDateSql(cat.tier2_start_date), formatDateSql(cat.tier2_end_date),
+              formatDateSql(cat.tier3_start_date), formatDateSql(cat.tier3_end_date),
+              JSON.stringify(Array.isArray(cat.currency_prices) ? cat.currency_prices : [])
             ]
           ).catch((e: any) => console.warn('[Category Insert Notice]:', e.message));
         }
@@ -4109,10 +4219,35 @@ const adminLoginRateLimiter = rateLimit({
         }
 
       const existingRecord = existing[0];
+      // URL slug is permanent once created and must NEVER be changed, overwritten, or regenerated on edits
+      const permanentSlug = (existingRecord.slug || '').trim() || (req.body.slug || '').trim();
+      const targetStatus = req.body.status !== undefined ? req.body.status : existingRecord.status;
+
+      if (targetStatus === 'published') {
+        const isValidSlug = (s?: string) => typeof s === 'string' && s.trim().length >= 3 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.trim());
+        if (!isValidSlug(permanentSlug)) {
+          conn.release();
+          return res.status(400).json({
+            success: false,
+            message: 'Publishing Blocked: A valid URL Identifier (Slug) is required before publishing a conference live. URLs must contain only lowercase letters, numbers, and hyphens (minimum 3 characters).'
+          });
+        }
+        const [dupRows]: any = await conn.query('SELECT id FROM conferences WHERE LOWER(slug) = ? AND id != ?', [permanentSlug.toLowerCase(), id]).catch(() => [[]]);
+        if (Array.isArray(dupRows) && dupRows.length > 0) {
+          conn.release();
+          return res.status(400).json({
+            success: false,
+            message: `Publishing Blocked: The URL Identifier (Slug) "${permanentSlug}" is already in use by another conference. Every conference must have a unique URL before going live.`
+          });
+        }
+      }
+
       updatedConf = {
         ...existingRecord,
         ...req.body,
         id,
+        slug: permanentSlug, // URL slug is permanent and never overwritten
+        status: targetStatus,
         about_highlights: req.body.about_highlights !== undefined ? req.body.about_highlights : parseJsonSafe(existingRecord.about_highlights, []),
         gallery_images: req.body.gallery_images !== undefined ? req.body.gallery_images : parseJsonSafe(existingRecord.gallery_images, []),
         indexing_partners: req.body.indexing_partners !== undefined ? req.body.indexing_partners : parseJsonSafe(existingRecord.indexing_partners, [])
@@ -4137,14 +4272,14 @@ const adminLoginRateLimiter = rateLimit({
         [
           updatedConf.title, updatedConf.short_title, updatedConf.slug, updatedConf.conference_code, updatedConf.theme, updatedConf.tagline, updatedConf.description, updatedConf.detailed_about,
           updatedConf.about_heading, JSON.stringify(updatedConf.about_highlights || []), JSON.stringify(updatedConf.gallery_images || []), updatedConf.domain, updatedConf.city, updatedConf.country, updatedConf.venue, updatedConf.venue_address, updatedConf.venue_photo || '', updatedConf.venue_maps_url || '', updatedConf.venue_description || '', updatedConf.timezone,
-          formatDateSql(updatedConf.start_date, '2026-09-01'), formatDateSql(updatedConf.end_date, '2026-09-03'), formatDateSql(updatedConf.abstract_deadline, '2026-07-31'), formatDateSql(updatedConf.early_bird_deadline, '2026-06-30'), formatDateSql(updatedConf.registration_deadline, '2026-08-15'), updatedConf.mode, updatedConf.status,
+          formatDateSql(updatedConf.start_date, '2026-09-01'), formatDateSql(updatedConf.end_date, '2026-09-03'), formatDateSql(updatedConf.abstract_deadline, null), formatDateSql(updatedConf.early_bird_deadline, null), formatDateSql(updatedConf.registration_deadline, null), updatedConf.mode, updatedConf.status,
           updatedConf.hero_image, updatedConf.logo_url, updatedConf.flyer_url, updatedConf.sample_abstract_url, updatedConf.featured_badge, updatedConf.display_order,
           updatedConf.welcome_heading, updatedConf.welcome_message, updatedConf.welcome_speaker_name, updatedConf.welcome_speaker_role, updatedConf.welcome_speaker_title, updatedConf.welcome_speaker_image, updatedConf.welcome_footer_text,
           updatedConf.exhibitor_heading, updatedConf.exhibitor_message, updatedConf.exhibitor_speaker_name, updatedConf.exhibitor_speaker_role, updatedConf.exhibitor_speaker_title, updatedConf.exhibitor_image, updatedConf.exhibitor_footer_text,
           updatedConf.program_image, updatedConf.meta_title, updatedConf.meta_description, updatedConf.keywords, updatedConf.accept_late_breaking, updatedConf.cme_credits_eligible, updatedConf.primary_language, updatedConf.max_attendees, updatedConf.accent_color, updatedConf.journal_name, updatedConf.journal_issn, JSON.stringify(updatedConf.indexing_partners || []),
           updatedConf.committee_heading || '', updatedConf.committee_description || '', updatedConf.speakers_badge || '', updatedConf.speakers_heading || '', updatedConf.speakers_description || '', updatedConf.journal_logo_url || '',
-          updatedConf.hotel_name || 'Official Partner Hotel', Number(updatedConf.accommodation_price_per_day) || 120,
-          updatedConf.support_email || 'scinsmedia@gmail.com', updatedConf.support_phone || '+1 (415) 800-3490 (Secretariat Desk)',
+          updatedConf.hotel_name || '', Number(updatedConf.accommodation_price_per_day) || 0,
+          updatedConf.support_email || '', updatedConf.support_phone || '',
           updatedConf.support_label || '', updatedConf.support_turnaround || '', updatedConf.secretariat_section_title || '', updatedConf.secretariat_section_description || '',
           updatedConf.secretariat_association_title || '', updatedConf.secretariat_conference_name || '', updatedConf.secretariat_dates || '', updatedConf.secretariat_location || '',
           id
@@ -4255,13 +4390,24 @@ const adminLoginRateLimiter = rateLimit({
           const cat = req.body.categories[cIdx];
           await conn.query(
             `INSERT INTO registration_categories (
-              conference_id, name, price, currency, early_bird_price, deadline, benefits, is_popular, display_order, payment_gateway_link, is_active
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              conference_id, name, price, currency, early_bird_price, deadline, benefits, is_popular, display_order, payment_gateway_link, is_active,
+              tier1_price, tier2_price, tier3_price, tier1_label, tier2_label, tier3_label, tier1_start_date, tier1_end_date, tier2_start_date, tier2_end_date, tier3_start_date, tier3_end_date, currency_prices
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               id, cat.name || 'Delegate Pass', Number(cat.price || cat.standard_fee || 799), cat.currency || 'USD',
               Number(cat.early_bird_price || cat.early_bird_fee || 699), formatDateSql(cat.deadline || updatedConf.early_bird_deadline, null),
               JSON.stringify(cat.benefits || []), Boolean(cat.is_popular), Number(cat.display_order || cIdx + 1),
-              cat.payment_gateway_link || '', cat.is_active !== false
+              cat.payment_gateway_link || '', cat.is_active !== false,
+              Number(cat.tier1_price ?? cat.early_bird_price ?? cat.price ?? 699),
+              Number(cat.tier2_price ?? Math.round(((Number(cat.early_bird_price) || 699) + (Number(cat.price) || 799)) / 2)),
+              Number(cat.tier3_price ?? cat.price ?? 799),
+              cat.tier1_label || 'Early Bird Price',
+              cat.tier2_label || 'First Call Price',
+              cat.tier3_label || 'Final Call Registration',
+              formatDateSql(cat.tier1_start_date), formatDateSql(cat.tier1_end_date),
+              formatDateSql(cat.tier2_start_date), formatDateSql(cat.tier2_end_date),
+              formatDateSql(cat.tier3_start_date), formatDateSql(cat.tier3_end_date),
+              JSON.stringify(Array.isArray(cat.currency_prices) ? cat.currency_prices : [])
             ]
           );
         }
@@ -4301,10 +4447,33 @@ const adminLoginRateLimiter = rateLimit({
         return res.status(404).json({ success: false, message: `Conference ID ${id} not found.` });
       }
       const existingRecord = db.conferences[index];
+      // URL slug is permanent once created and must NEVER be changed, overwritten, or regenerated on edits
+      const permanentSlug = (existingRecord.slug || '').trim() || (req.body.slug || '').trim();
+      const targetStatus = req.body.status !== undefined ? req.body.status : existingRecord.status;
+
+      if (targetStatus === 'published') {
+        const isValidSlug = (s?: string) => typeof s === 'string' && s.trim().length >= 3 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.trim());
+        if (!isValidSlug(permanentSlug)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Publishing Blocked: A valid URL Identifier (Slug) is required before publishing a conference live. URLs must contain only lowercase letters, numbers, and hyphens (minimum 3 characters).'
+          });
+        }
+        const duplicateInMemory = db.conferences.some(c => c.id !== id && c.slug?.toLowerCase() === permanentSlug.toLowerCase());
+        if (duplicateInMemory) {
+          return res.status(400).json({
+            success: false,
+            message: `Publishing Blocked: The URL Identifier (Slug) "${permanentSlug}" is already in use by another conference. Every conference must have a unique URL before going live.`
+          });
+        }
+      }
+
       updatedConf = {
         ...existingRecord,
         ...req.body,
         id,
+        slug: permanentSlug, // URL slug is permanent and never overwritten
+        status: targetStatus,
         about_highlights: req.body.about_highlights !== undefined ? req.body.about_highlights : existingRecord.about_highlights,
         gallery_images: req.body.gallery_images !== undefined ? req.body.gallery_images : existingRecord.gallery_images,
         indexing_partners: req.body.indexing_partners !== undefined ? req.body.indexing_partners : existingRecord.indexing_partners
@@ -4400,6 +4569,57 @@ const adminLoginRateLimiter = rateLimit({
   app.patch('/api/v1/conferences/:id/status', authenticateAdmin, async (req: Request, res: Response) => {
     const id = Number(req.params.id);
     const { status } = req.body;
+
+    // Require a valid, unique URL slug before allowing a conference to be published live
+    if (status === 'published') {
+      const isValidSlug = (s?: string) => typeof s === 'string' && s.trim().length >= 3 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.trim());
+      let currentSlug = '';
+      if (mysqlPool) {
+        try {
+          const [rows]: any = await mysqlPool.query('SELECT slug FROM conferences WHERE id = ?', [id]);
+          if (Array.isArray(rows) && rows.length > 0) {
+            currentSlug = rows[0].slug || '';
+          }
+        } catch (err: any) {
+          console.warn('[Status Update Slug Check Warning]:', err.message);
+        }
+      }
+      if (!currentSlug) {
+        const memConf = db.conferences.find(c => c.id === id);
+        currentSlug = memConf?.slug || '';
+      }
+
+      if (!isValidSlug(currentSlug)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot publish conference live: URL Identifier (Slug) is missing or invalid. Please edit the conference and configure a valid slug before publishing live.'
+        });
+      }
+
+      // Check slug uniqueness across conferences
+      const duplicateInMemory = db.conferences.some(c => c.id !== id && c.slug?.toLowerCase() === currentSlug.toLowerCase());
+      if (duplicateInMemory) {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot publish conference live: The URL Identifier (Slug) "${currentSlug}" is already in use by another conference.`
+        });
+      }
+
+      if (mysqlPool) {
+        try {
+          const [dupRows]: any = await mysqlPool.query('SELECT id FROM conferences WHERE LOWER(slug) = ? AND id != ?', [currentSlug.toLowerCase(), id]);
+          if (Array.isArray(dupRows) && dupRows.length > 0) {
+            return res.status(400).json({
+              success: false,
+              message: `Cannot publish conference live: The URL Identifier (Slug) "${currentSlug}" is already in use by another conference.`
+            });
+          }
+        } catch (err: any) {
+          console.warn('[Status Update Dup Check Warning]:', err.message);
+        }
+      }
+    }
+
     if (mysqlPool) {
       await ensureDatabaseSchema(mysqlPool);
       try {
@@ -4684,8 +4904,64 @@ const adminLoginRateLimiter = rateLimit({
   });
 
   // 3. Committee Members
-  app.get('/api/v1/committee', (req: Request, res: Response) => {
+  app.get('/api/v1/committee', async (req: Request, res: Response) => {
     const { conference_id, search, role, status } = req.query;
+
+    if (mysqlPool) {
+      try {
+        let sql = 'SELECT * FROM committee_members WHERE 1=1';
+        const params: any[] = [];
+        if (conference_id) {
+          sql += ' AND conference_id = ?';
+          params.push(Number(conference_id));
+        }
+        if (role && role !== 'All') {
+          sql += ' AND committee_role = ?';
+          params.push(role);
+        }
+        if (status && status !== 'All') {
+          const isPub = status === 'active' || status === 'published';
+          sql += ' AND is_published = ?';
+          params.push(isPub);
+        }
+        if (search && typeof search === 'string' && search.trim()) {
+          sql += ' AND (LOWER(name) LIKE ? OR LOWER(institution) LIKE ? OR LOWER(designation) LIKE ? OR LOWER(country) LIKE ? OR LOWER(committee_role) LIKE ?)';
+          const q = `%${search.trim().toLowerCase()}%`;
+          params.push(q, q, q, q, q);
+        }
+        sql += ' ORDER BY display_order ASC, id ASC';
+        const [rows]: any = await mysqlPool.query(sql, params);
+        if (Array.isArray(rows)) {
+          return res.json({
+            success: true,
+            data: rows.map((m: any) => ({
+              id: Number(m.id),
+              conference_id: Number(m.conference_id),
+              name: m.name || '',
+              designation: m.designation || '',
+              institution: m.institution || '',
+              country: m.country || '',
+              committee_role: m.committee_role || 'Scientific Committee',
+              photo_url: m.photo_url || '',
+              biography: m.biography || '',
+              education: m.education || '',
+              experience: m.experience || '',
+              research_interests: m.research_interests || '',
+              publications_count: Number(m.publications_count || 0),
+              linkedin_url: m.linkedin_url || '',
+              orcid_url: m.orcid_url || '',
+              google_scholar_url: m.google_scholar_url || '',
+              display_order: Number(m.display_order || 1),
+              is_published: Boolean(m.is_published),
+              status: m.is_published ? 'active' : 'inactive'
+            }))
+          });
+        }
+      } catch (err: any) {
+        console.warn('[MySQL GET /api/v1/committee Warning]:', err.message);
+      }
+    }
+
     let list = [...db.committee];
     if (conference_id) {
       list = list.filter(m => m.conference_id === Number(conference_id));
@@ -4710,6 +4986,61 @@ const adminLoginRateLimiter = rateLimit({
     res.json({ success: true, data: list });
   });
 
+  // Reorder committee members across database and memory
+  const handleReorderCommittee = async (req: Request, res: Response) => {
+    const rawItems = Array.isArray(req.body) ? req.body : (req.body?.items || req.body?.orders || []);
+    const items: Array<{ id: number; display_order: number; conference_id?: number }> = Array.isArray(rawItems) ? rawItems : [];
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ success: false, message: 'Invalid or empty items array for reordering' });
+    }
+
+    if (mysqlPool) {
+      try {
+        for (const item of items) {
+          if (item.id && item.display_order !== undefined) {
+            await mysqlPool.query(
+              'UPDATE committee_members SET display_order = ? WHERE id = ?',
+              [Number(item.display_order), Number(item.id)]
+            );
+          }
+        }
+      } catch (err: any) {
+        console.error('[MySQL Reorder Committee Error]:', err);
+        return res.status(500).json({ success: false, message: `Failed to reorder committee members in MySQL: ${err.message}` });
+      }
+    }
+
+    // Update in-memory db.committee
+    for (const item of items) {
+      const idx = db.committee.findIndex(m => m.id === Number(item.id));
+      if (idx !== -1) {
+        db.committee[idx].display_order = Number(item.display_order);
+      }
+    }
+    db.committee.sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+
+    // Update matching child committee entities in db.conferences
+    for (const conf of db.conferences) {
+      if (Array.isArray(conf.committee)) {
+        for (const item of items) {
+          const m = conf.committee.find(x => x.id === Number(item.id));
+          if (m) {
+            m.display_order = Number(item.display_order);
+          }
+        }
+        conf.committee.sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+      }
+    }
+    saveLocalConferences(db.conferences);
+
+    invalidatePublicCache();
+    db.addAuditLog('REORDER_COMMITTEE', 'CommitteeMember', 'multiple', `Reordered ${items.length} committee members`);
+    res.json({ success: true, message: 'Committee members reordered successfully' });
+  };
+
+  app.put('/api/v1/committee/reorder', authenticateAdmin, handleReorderCommittee);
+  app.post('/api/v1/committee/reorder', authenticateAdmin, handleReorderCommittee);
+
   app.get('/api/v1/committee/:id', (req: Request, res: Response) => {
     const id = Number(req.params.id);
     const member = db.committee.find(m => m.id === id);
@@ -4722,6 +5053,27 @@ const adminLoginRateLimiter = rateLimit({
   app.post('/api/v1/committee', authenticateAdmin, async (req: Request, res: Response) => {
     let newId = Math.max(...db.committee.map(m => m.id), 0) + 1;
     const isPub = req.body.is_published !== undefined ? Boolean(req.body.is_published) : true;
+    const targetConferenceId = Number(req.body.conference_id) || 1;
+
+    let targetDisplayOrder = req.body.display_order ? Number(req.body.display_order) : 0;
+    if (!targetDisplayOrder) {
+      if (mysqlPool) {
+        try {
+          const [orderRows]: any = await mysqlPool.query(
+            'SELECT COALESCE(MAX(display_order), 0) as max_order FROM committee_members WHERE conference_id = ?',
+            [targetConferenceId]
+          );
+          targetDisplayOrder = Number(orderRows?.[0]?.max_order || 0) + 1;
+        } catch {
+          const confMems = db.committee.filter(m => m.conference_id === targetConferenceId);
+          targetDisplayOrder = confMems.length > 0 ? Math.max(...confMems.map(m => m.display_order || 0)) + 1 : 1;
+        }
+      } else {
+        const confMems = db.committee.filter(m => m.conference_id === targetConferenceId);
+        targetDisplayOrder = confMems.length > 0 ? Math.max(...confMems.map(m => m.display_order || 0)) + 1 : 1;
+      }
+    }
+
     if (mysqlPool) {
       try {
         const [r]: any = await mysqlPool.query(
@@ -4731,14 +5083,14 @@ const adminLoginRateLimiter = rateLimit({
             orcid_url, google_scholar_url, display_order, is_published
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            Number(req.body.conference_id) || 1, req.body.name || 'New Committee Member',
+            targetConferenceId, req.body.name || 'New Committee Member',
             req.body.designation || 'Professor of Science', req.body.institution || 'University Research Institute',
             req.body.country || 'Global', req.body.committee_role || 'Scientific Committee',
             req.body.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
             req.body.biography || '', req.body.education || '', req.body.experience || '',
             req.body.research_interests || '', Number(req.body.publications_count) || 10,
             req.body.linkedin_url || '', req.body.orcid_url || '', req.body.google_scholar_url || '',
-            Number(req.body.display_order) || (db.committee.length + 1), isPub
+            targetDisplayOrder, isPub
           ]
         );
         newId = Number(r.insertId);
@@ -4764,7 +5116,7 @@ const adminLoginRateLimiter = rateLimit({
       linkedin_url: req.body.linkedin_url || '',
       orcid_url: req.body.orcid_url || '',
       google_scholar_url: req.body.google_scholar_url || '',
-      display_order: Number(req.body.display_order) || (db.committee.length + 1),
+      display_order: targetDisplayOrder,
       is_published: isPub,
       status: req.body.status || 'active'
     };
@@ -5421,7 +5773,7 @@ const adminLoginRateLimiter = rateLimit({
   });
 
   // 6. Schedule
-  app.get('/api/v1/schedule', (req: Request, res: Response) => {
+  app.get(['/api/v1/schedule', '/api/v1/schedule-items'], (req: Request, res: Response) => {
     const { conference_id, day_label } = req.query;
     let list = [...db.schedule];
     if (conference_id) {
@@ -5565,18 +5917,37 @@ const adminLoginRateLimiter = rateLimit({
       is_popular: Boolean(req.body.is_popular),
       display_order: Number(req.body.display_order) || newId,
       payment_gateway_link: req.body.payment_gateway_link || '',
-      is_active: req.body.is_active !== undefined ? Boolean(req.body.is_active) : true
+      is_active: req.body.is_active !== undefined ? Boolean(req.body.is_active) : true,
+      tier1_price: Number(req.body.tier1_price ?? req.body.early_bird_price ?? req.body.early_bird_fee) || 649,
+      tier2_price: Number(req.body.tier2_price) || 724,
+      tier3_price: Number(req.body.tier3_price ?? req.body.price ?? req.body.standard_fee) || 799,
+      tier1_label: req.body.tier1_label || 'Early Bird Price',
+      tier2_label: req.body.tier2_label || 'First Call Price',
+      tier3_label: req.body.tier3_label || 'Final Call Registration',
+      tier1_start_date: req.body.tier1_start_date || '',
+      tier1_end_date: req.body.tier1_end_date || '',
+      tier2_start_date: req.body.tier2_start_date || '',
+      tier2_end_date: req.body.tier2_end_date || '',
+      tier3_start_date: req.body.tier3_start_date || '',
+      tier3_end_date: req.body.tier3_end_date || '',
+      currency_prices: Array.isArray(req.body.currency_prices) ? req.body.currency_prices : []
     };
     if (mysqlPool) {
       try {
         const [r]: any = await mysqlPool.query(
           `INSERT INTO registration_categories (
-            conference_id, name, price, currency, early_bird_price, deadline, benefits, is_popular, display_order, payment_gateway_link, is_active
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            conference_id, name, price, currency, early_bird_price, deadline, benefits, is_popular, display_order, payment_gateway_link, is_active,
+            tier1_price, tier2_price, tier3_price, tier1_label, tier2_label, tier3_label, tier1_start_date, tier1_end_date, tier2_start_date, tier2_end_date, tier3_start_date, tier3_end_date, currency_prices
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             catData.conference_id, catData.name, catData.price, catData.currency,
             catData.early_bird_price, formatDateSql(catData.deadline, null), JSON.stringify(catData.benefits),
-            catData.is_popular, catData.display_order, catData.payment_gateway_link, catData.is_active
+            catData.is_popular, catData.display_order, catData.payment_gateway_link, catData.is_active,
+            catData.tier1_price, catData.tier2_price, catData.tier3_price, catData.tier1_label, catData.tier2_label, catData.tier3_label,
+            formatDateSql(catData.tier1_start_date), formatDateSql(catData.tier1_end_date),
+            formatDateSql(catData.tier2_start_date), formatDateSql(catData.tier2_end_date),
+            formatDateSql(catData.tier3_start_date), formatDateSql(catData.tier3_end_date),
+            JSON.stringify(catData.currency_prices)
           ]
         );
         newId = Number(r.insertId);
@@ -5613,13 +5984,36 @@ const adminLoginRateLimiter = rateLimit({
             is_popular = COALESCE(?, is_popular),
             display_order = COALESCE(?, display_order),
             payment_gateway_link = COALESCE(?, payment_gateway_link),
-            is_active = COALESCE(?, is_active)
+            is_active = COALESCE(?, is_active),
+            tier1_price = COALESCE(?, tier1_price),
+            tier2_price = COALESCE(?, tier2_price),
+            tier3_price = COALESCE(?, tier3_price),
+            tier1_label = COALESCE(?, tier1_label),
+            tier2_label = COALESCE(?, tier2_label),
+            tier3_label = COALESCE(?, tier3_label),
+            tier1_start_date = COALESCE(?, tier1_start_date),
+            tier1_end_date = COALESCE(?, tier1_end_date),
+            tier2_start_date = COALESCE(?, tier2_start_date),
+            tier2_end_date = COALESCE(?, tier2_end_date),
+            tier3_start_date = COALESCE(?, tier3_start_date),
+            tier3_end_date = COALESCE(?, tier3_end_date),
+            currency_prices = COALESCE(?, currency_prices)
           WHERE id = ?`,
           [
             req.body.name, req.body.price, req.body.currency, req.body.early_bird_price || req.body.early_bird_fee,
             req.body.deadline ? formatDateSql(req.body.deadline, null) : null,
             req.body.benefits ? JSON.stringify(req.body.benefits) : null,
-            req.body.is_popular, req.body.display_order, req.body.payment_gateway_link, req.body.is_active, id
+            req.body.is_popular, req.body.display_order, req.body.payment_gateway_link, req.body.is_active,
+            req.body.tier1_price, req.body.tier2_price, req.body.tier3_price,
+            req.body.tier1_label, req.body.tier2_label, req.body.tier3_label,
+            req.body.tier1_start_date ? formatDateSql(req.body.tier1_start_date) : null,
+            req.body.tier1_end_date ? formatDateSql(req.body.tier1_end_date) : null,
+            req.body.tier2_start_date ? formatDateSql(req.body.tier2_start_date) : null,
+            req.body.tier2_end_date ? formatDateSql(req.body.tier2_end_date) : null,
+            req.body.tier3_start_date ? formatDateSql(req.body.tier3_start_date) : null,
+            req.body.tier3_end_date ? formatDateSql(req.body.tier3_end_date) : null,
+            req.body.currency_prices ? JSON.stringify(req.body.currency_prices) : null,
+            id
           ]
         );
       } catch (err: any) {
@@ -5845,9 +6239,7 @@ const adminLoginRateLimiter = rateLimit({
       const activeTierKey = tierSchedule.activeTier;
       const activeTierName = tierSchedule.activeTierName;
 
-      const currency = (body.currency || 'EUR').toUpperCase();
-      const CURRENCY_RATES: Record<string, number> = { EUR: 1, USD: 1.08, GBP: 0.85 };
-      const curRate = CURRENCY_RATES[currency] || 1;
+      const currency = (body.currency || 'USD').toUpperCase();
 
       let selectedCategoriesList: Array<{
         id: number;
@@ -5863,11 +6255,10 @@ const adminLoginRateLimiter = rateLimit({
       if (Array.isArray(body.selected_categories) && body.selected_categories.length > 0) {
         selectedCategoriesList = body.selected_categories.map((item: any) => {
           const match = availableCategories.find(c => c.id === Number(item.id)) || availableCategories.find(c => c.name === item.name);
-          const serverBasePrice = match
-            ? getCategoryTierPrice(match, activeTierKey)
+          const unitPrice = match
+            ? getCategoryTierPrice(match, activeTierKey, currency)
             : Number(item.price || 499);
           const quantity = Math.max(1, Number(item.quantity) || 1);
-          const unitPrice = Math.round(serverBasePrice * curRate);
           const subtotal = unitPrice * quantity;
           return {
             id: match ? match.id : Number(item.id || 1),
@@ -5883,10 +6274,9 @@ const adminLoginRateLimiter = rateLimit({
       } else if (Array.isArray(body.selected_category_ids) && body.selected_category_ids.length > 0) {
         selectedCategoriesList = body.selected_category_ids.map((cid: any) => {
           const match = availableCategories.find(c => c.id === Number(cid)) || availableCategories[0];
-          const serverBasePrice = match
-            ? getCategoryTierPrice(match, activeTierKey)
+          const unitPrice = match
+            ? getCategoryTierPrice(match, activeTierKey, currency)
             : 499;
-          const unitPrice = Math.round(serverBasePrice * curRate);
           return {
             id: match ? match.id : Number(cid),
             name: match ? match.name : 'Delegate Pass',
@@ -5901,10 +6291,9 @@ const adminLoginRateLimiter = rateLimit({
       } else {
         const catId = Number(body.category_id) || availableCategories[0]?.id || 1;
         const match = availableCategories.find(c => c.id === catId) || availableCategories[0];
-        const serverBasePrice = match
-          ? getCategoryTierPrice(match, activeTierKey)
+        const unitPrice = match
+          ? getCategoryTierPrice(match, activeTierKey, currency)
           : 499;
-        const unitPrice = Math.round(serverBasePrice * curRate);
         selectedCategoriesList = [{
           id: match ? match.id : catId,
           name: match ? match.name : (body.category_name || 'Delegate Pass'),
@@ -5921,7 +6310,7 @@ const adminLoginRateLimiter = rateLimit({
       const accommodationRequired = Boolean(body.accommodation_required);
       const accommodationDays = accommodationRequired ? Math.max(1, Number(body.accommodation_days) || 1) : 0;
       const adminAccommodationRate = Number(targetConf.accommodation_price_per_day) || 120;
-      const accommodationTotal = accommodationRequired ? accommodationDays * Math.round(adminAccommodationRate * curRate) : 0;
+      const accommodationTotal = accommodationRequired ? accommodationDays * adminAccommodationRate : 0;
 
       // 3. Price Calculation & Currency Conversion Validation (Backend Enforced)
       const passesTotal = selectedCategoriesList.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
@@ -6542,7 +6931,7 @@ const adminLoginRateLimiter = rateLimit({
   });
 
   // 8b-1. Stripe Checkout Session Creation
-  app.post('/api/v1/stripe/create-checkout-session', paymentRateLimiter, async (req: Request, res: Response) => {
+  app.post(['/api/v1/stripe/create-checkout-session', '/api/v1/stripe/checkout-session'], paymentRateLimiter, async (req: Request, res: Response) => {
     try {
       const {
         registration_id,
@@ -6601,8 +6990,6 @@ const adminLoginRateLimiter = rateLimit({
 
       // 5. Build verified line items and verified total price from database
       const verifiedCurrency = (reg?.currency || currency || (targetConf as any).currency || 'USD').toLowerCase();
-      const CURRENCY_RATES: Record<string, number> = { eur: 1, usd: 1.08, gbp: 0.85 };
-      const curRate = CURRENCY_RATES[verifiedCurrency] || 1;
 
       // Compute verified active tier schedule for this conference
       const tierSchedule = getTierSchedules(targetConf, availableCategories);
@@ -6618,10 +7005,9 @@ const adminLoginRateLimiter = rateLimit({
           const matched = availableCategories.find(c => c.id === Number(item.id)) ||
             availableCategories.find(c => c.name.toLowerCase() === item.name.toLowerCase()) ||
             availableCategories[0];
-          const serverBasePrice = matched
-            ? getCategoryTierPrice(matched, activeTierKey)
+          const verifiedUnitPrice = matched
+            ? getCategoryTierPrice(matched, activeTierKey, verifiedCurrency)
             : Number(item.price || 499);
-          const verifiedUnitPrice = Math.round(serverBasePrice * curRate);
           const qty = Math.max(1, Number(item.quantity) || 1);
           const lineSubtotal = verifiedUnitPrice * qty;
           verifiedPassesTotal += lineSubtotal;
@@ -6645,10 +7031,9 @@ const adminLoginRateLimiter = rateLimit({
           (c.id === Number(reg?.category_id || 1))
         ) || availableCategories[0];
 
-        const serverBasePrice = matched
-          ? getCategoryTierPrice(matched, activeTierKey)
+        const verifiedUnitPrice = matched
+          ? getCategoryTierPrice(matched, activeTierKey, verifiedCurrency)
           : (parseFloat(amount) || 499);
-        const verifiedUnitPrice = Math.round(serverBasePrice * curRate);
 
         verifiedPassesTotal = verifiedUnitPrice;
         verifiedLineItems.push({
@@ -8265,6 +8650,11 @@ const adminLoginRateLimiter = rateLimit({
       res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet, noimageindex');
     }
     next();
+  });
+
+  // Return clean JSON 404 for unmatched /api/* routes (prevents leaking HTML SPA index into API clients)
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({ success: false, message: 'API endpoint not found' });
   });
 
   // =========================================================================

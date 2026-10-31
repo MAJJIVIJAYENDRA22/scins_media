@@ -153,10 +153,19 @@ export function setHomeSeo(): void {
           'https://linkedin.com/company/scinsmedia',
           'https://twitter.com/scinsmedia'
         ],
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: '30 N Gould St Ste R',
+          addressLocality: 'Sheridan',
+          addressRegion: 'WY',
+          postalCode: '82801',
+          addressCountry: 'USA'
+        },
         contactPoint: {
           '@type': 'ContactPoint',
           contactType: 'Conference Secretariat',
           email: 'scinsmedia@gmail.com',
+          telephone: '+1-307-357-9814',
           availableLanguage: ['English']
         }
       },
