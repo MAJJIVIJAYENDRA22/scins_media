@@ -54,6 +54,7 @@ import {
   Hotel
 } from 'lucide-react';
 import { ConferenceMode, ConferenceStatus } from '../../types';
+import { formatDisplayDate, formatDateRange } from '../../utils/dateUtils';
 
 export interface LivePreviewData {
   title: string;
@@ -584,7 +585,7 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
                   <div className="truncate">
                     <span className="text-slate-400 block text-[9px] uppercase font-bold">Congress Dates</span>
                     <span className="font-semibold text-white truncate">
-                      {data.start_date || 'TBD'} - {data.end_date || 'TBD'}
+                      {formatDateRange(data.start_date, data.end_date) || 'TBD'}
                     </span>
                   </div>
                 </div>
@@ -608,7 +609,7 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
                   <div className="truncate">
                     <span className="text-slate-400 block text-[9px] uppercase font-bold">Abstract Deadline</span>
                     <span className="font-semibold text-teal-300 truncate">
-                      {data.abstract_deadline || 'Open'}
+                      {formatDisplayDate(data.abstract_deadline) || 'Open'}
                     </span>
                   </div>
                 </div>
@@ -1009,14 +1010,14 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
                   >
                     <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
                       <div className="text-[10px] text-slate-500 font-semibold uppercase">Abstract Submission</div>
-                      <div className="font-bold text-teal-900 mt-0.5">{data.abstract_deadline || 'TBD'}</div>
+                      <div className="font-bold text-teal-900 mt-0.5">{formatDisplayDate(data.abstract_deadline) || 'TBD'}</div>
                       <div className="text-[10px] text-teal-700 mt-0.5">
                         {data.accept_late_breaking ? 'Late-breaking tracks open' : 'Standard round'}
                       </div>
                     </div>
                     <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
                       <div className="text-[10px] text-slate-500 font-semibold uppercase">Early Bird Rate Closes</div>
-                      <div className="font-bold text-slate-900 mt-0.5">{data.early_bird_deadline || 'TBD'}</div>
+                      <div className="font-bold text-slate-900 mt-0.5">{formatDisplayDate(data.early_bird_deadline) || 'TBD'}</div>
                       <div className="text-[10px] text-slate-500 mt-0.5">Tier discounts apply</div>
                     </div>
                     <div
@@ -1025,7 +1026,7 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
                       }`}
                     >
                       <div className="text-[10px] text-slate-500 font-semibold uppercase">Final Registration</div>
-                      <div className="font-bold text-slate-900 mt-0.5">{data.registration_deadline || 'TBD'}</div>
+                      <div className="font-bold text-slate-900 mt-0.5">{formatDisplayDate(data.registration_deadline) || 'TBD'}</div>
                       <div className="text-[10px] text-slate-500 mt-0.5">Cap: {data.max_attendees || 900} delegates</div>
                     </div>
                   </div>
@@ -1157,7 +1158,7 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
                             {ses.session_date && (
                               <div className="flex items-center space-x-1">
                                 <Calendar className="w-2.5 h-2.5 text-teal-700" />
-                                <span>{ses.session_date}</span>
+                                <span>{formatDisplayDate(ses.session_date)}</span>
                               </div>
                             )}
                           </div>
@@ -1618,7 +1619,7 @@ export const LiveDesktopViewportPreview: React.FC<LiveDesktopViewportPreviewProp
                   <form onSubmit={handleSimulateAbstractSubmit} className="space-y-2.5">
                     <div className="text-[11px] text-slate-600 space-y-0.5 bg-slate-50 p-2 rounded-xl border border-slate-100">
                       <p><strong>Conference:</strong> {data.title}</p>
-                      <p><strong>Deadline:</strong> {data.abstract_deadline || 'Rolling basis'}</p>
+                      <p><strong>Deadline:</strong> {formatDisplayDate(data.abstract_deadline) || 'Rolling basis'}</p>
                     </div>
 
                     <div className="space-y-2">

@@ -31,7 +31,7 @@ import {
   Users,
   CreditCard
 } from 'lucide-react';
-import { parseConferenceDate, toDateInputValue } from '../../utils/dateUtils';
+import { parseConferenceDate, toDateInputValue, formatDisplayDate, formatDateRange } from '../../utils/dateUtils';
 import { Conference, ConferenceMode, ConferenceStatus, CommitteeMember, Sponsor, MediaPartner, ScheduleItem, RegistrationCategory } from '../../types';
 import { SPONSORS, MEDIA_PARTNERS, SCHEDULE_ITEMS, REGISTRATION_CATEGORIES } from '../../data/initialData';
 import { api } from '../../services/api';
@@ -146,21 +146,17 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
   const handleTogglePublish = async (conf: Conference) => {
     const nextStatus: ConferenceStatus = conf.status === 'published' ? 'draft' : 'published';
     try {
-      await api.updateConferenceStatus(conf.id, nextStatus);
-      const updatedList = conferences.map(c => (c.id === conf.id ? { ...c, status: nextStatus } : c));
+      const result = await api.updateConferenceStatus(conf.id, nextStatus);
+      const effectiveSlug = result?.slug || conf.slug;
+      const updatedList = conferences.map(c => (c.id === conf.id ? { ...c, status: nextStatus, slug: effectiveSlug } : c));
       onConferencesChange(updatedList);
       try {
         window.dispatchEvent(new CustomEvent('scinsmedia:conferences_updated', { detail: { conferences: updatedList } }));
       } catch {}
-      showToast(`${conf.short_title || conf.title} is now ${nextStatus === 'published' ? 'Published' : 'Draft'}`);
-    } catch {
-      // Optimistic update
-      const updatedList = conferences.map(c => (c.id === conf.id ? { ...c, status: nextStatus } : c));
-      onConferencesChange(updatedList);
-      try {
-        window.dispatchEvent(new CustomEvent('scinsmedia:conferences_updated', { detail: { conferences: updatedList } }));
-      } catch {}
-      showToast(`Status updated to "${nextStatus}"`);
+      showToast(`${conf.short_title || conf.title} is now ${nextStatus === 'published' ? 'Published to Website' : 'Draft'}`);
+    } catch (err: any) {
+      console.error('[Publish Toggle Error]:', err);
+      alert(`Could not update conference status: ${err?.message || 'Server error'}`);
     }
   };
 
@@ -942,7 +938,7 @@ export const ConferenceManager: React.FC<ConferenceManagerProps> = ({
                       <div className="space-y-1">
                         <div className="flex items-center space-x-1.5 text-slate-700 font-medium text-xs">
                           <Calendar className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                          <span>{conf.start_date} – {conf.end_date}</span>
+                          <span>{formatDateRange(conf.start_date, conf.end_date)}</span>
                         </div>
                         <div className="flex items-center space-x-1.5 text-slate-500 text-[11px]">
                           <MapPin className="w-3 h-3 text-slate-400 shrink-0" />

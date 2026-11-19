@@ -41,18 +41,11 @@ import {
 } from './utils/seo';
 
 export default function App() {
-  // Refreshing admin panel always logs out; admin session is strictly in-memory per live visit
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
-
-  // Clear any residual session on page load/refresh
-  useEffect(() => {
-    clearAdminSession();
-    const handleBeforeUnload = () => {
-      clearAdminSession();
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, []);
+  // Admin authentication state: check existing valid session token
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return isTokenValid(getStoredAdminToken());
+  });
 
   const [currentPath, setCurrentPath] = useState<string>(() => {
     if (typeof window !== 'undefined') {
@@ -62,9 +55,6 @@ export default function App() {
       const isAdminPath = cleanPath === '/admin' || cleanPath.startsWith('/admin/') || cleanPath === '/login' || cleanPath === '/admin-login';
 
       if (isAdminPath) {
-        if (window.location.pathname !== '/admin') {
-          window.history.replaceState({}, '', '/admin');
-        }
         return '/admin';
       }
       return fullPath || '/';
@@ -214,6 +204,38 @@ export default function App() {
     loadAppData();
   }, [currentPath]);
 
+  // Synchronize global conferences state whenever an admin updates/publishes in dashboard
+  useEffect(() => {
+    const handleConferencesUpdated = (e: Event) => {
+      const customEvent = e as CustomEvent<{ conferences?: Conference[] }>;
+      if (customEvent.detail?.conferences && Array.isArray(customEvent.detail.conferences)) {
+        setConferences(customEvent.detail.conferences);
+      }
+    };
+    window.addEventListener('scinsmedia:conferences_updated', handleConferencesUpdated);
+    return () => window.removeEventListener('scinsmedia:conferences_updated', handleConferencesUpdated);
+  }, []);
+
+  // Fetch individual conference by slug if previewing or directly accessing an unindexed conference
+  useEffect(() => {
+    if (!currentPath.startsWith('/conferences/')) return;
+    const cleanPath = currentPath.split('#')[0].split('?')[0];
+    const parts = cleanPath.replace('/conferences/', '').split('/').filter(Boolean);
+    const slug = parts[0];
+    if (!slug) return;
+    const exists = conferences.some(c => c.slug === slug || String(c.id) === slug);
+    if (!exists && isConferencesLoaded) {
+      api.getConferenceBySlug(slug).then(singleConf => {
+        if (singleConf && singleConf.id) {
+          setConferences(prev => {
+            const has = prev.some(c => c.id === singleConf.id || c.slug === singleConf.slug);
+            return has ? prev : [singleConf, ...prev];
+          });
+        }
+      }).catch(() => {});
+    }
+  }, [currentPath, conferences, isConferencesLoaded]);
+
   // Keyboard shortcut for Cmd/Ctrl+K search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -283,16 +305,11 @@ export default function App() {
 
     // Single Secure Admin Route: /admin ONLY
     if (cleanCurrent === '/admin' || cleanCurrent.startsWith('/admin/') || cleanCurrent === '/login' || cleanCurrent === '/admin-login') {
-      if (typeof window !== 'undefined' && window.location.pathname !== '/admin') {
-        window.history.replaceState({}, '', '/admin');
-      }
-
       const token = getStoredAdminToken();
       const valid = isAdminAuthenticated && isTokenValid(token);
 
       // If NOT authenticated -> render Login Screen directly at /admin
       if (!valid) {
-        clearAdminSession();
         return (
           <AdminLoginPage
             onLoginSuccess={() => {
@@ -308,6 +325,7 @@ export default function App() {
         <AdminDashboardPage
           onNavigate={navigateTo}
           onSelectConference={handleSelectConference}
+          onConferencesChange={setConferences}
           onConferenceCreated={(conf) => {
             setConferences(prev => {
               const idx = prev.findIndex(c => c.id === conf.id || c.slug === conf.slug);
@@ -395,6 +413,41 @@ export default function App() {
           lockConference={true}
           onNavigate={navigateTo}
           onSelectConference={handleSelectConference}
+        />
+      );
+    }
+
+    if (
+      currentPath === '/brochure' ||
+      currentPath.startsWith('/brochure/') ||
+      currentPath === '/download-brochure' ||
+      currentPath.startsWith('/download-brochure/')
+    ) {
+      let slugFromPath: string | undefined;
+      if (currentPath.startsWith('/brochure/')) {
+        slugFromPath = currentPath.replace('/brochure/', '');
+      } else if (currentPath.startsWith('/download-brochure/')) {
+        slugFromPath = currentPath.replace('/download-brochure/', '');
+      }
+      if (slugFromPath) {
+        const conf = conferences.find(c => c.slug === slugFromPath || String(c.id) === slugFromPath);
+        if (conf) {
+          return (
+            <ConferenceDetailsPage
+              conference={conf}
+              activeAction="download-brochure"
+              onNavigate={navigateTo}
+              onSelectConference={handleSelectConference}
+            />
+          );
+        }
+      }
+      const brochureConference =
+        (slugFromPath && conferences.find(c => c.slug === slugFromPath || String(c.id) === slugFromPath)) || activeConference;
+      return (
+        <BrochureDownloadPage
+          conference={brochureConference}
+          onNavigate={navigateTo}
         />
       );
     }

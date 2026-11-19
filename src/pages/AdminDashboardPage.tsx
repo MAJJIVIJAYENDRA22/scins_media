@@ -93,13 +93,15 @@ interface AdminDashboardPageProps {
   onSelectConference?: (slug: string) => void;
   onSignOut?: () => void;
   onConferenceCreated?: (conf: Conference) => void;
+  onConferencesChange?: (confs: Conference[]) => void;
 }
 
 export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   onNavigate = (_path: string) => { },
   onSelectConference = (_slug: string) => { },
   onSignOut,
-  onConferenceCreated
+  onConferenceCreated,
+  onConferencesChange
 }) => {
   // Authentication Guard
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
@@ -207,7 +209,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           api.getBrochureEnquiries().catch(() => [] as BrochureEnquiry[])
         ]);
         if (mounted) {
-          if (c && c.length) setConferences(c);
+          if (c && c.length) {
+            setConferences(c);
+            if (onConferencesChange) onConferencesChange(c);
+          }
           if (com) setCommittee(com);
           if (ses && ses.length) setSessions(ses);
           if (spo && spo.length) setSponsors(spo);
@@ -227,10 +232,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       mounted = false;
     };
   }, [isAuthenticated, isVerifying]);
-
-
-
-
 
   // Settings State
   const [currentPw, setCurrentPw] = useState('');
@@ -390,6 +391,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       try {
         window.dispatchEvent(new CustomEvent('scinsmedia:conferences_updated', { detail: { conferences: updated } }));
       } catch { }
+      if (onConferencesChange) {
+        onConferencesChange(updated);
+      }
       return updated;
     });
     if (onConferenceCreated) {
@@ -415,11 +419,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       try {
         window.dispatchEvent(new CustomEvent('scinsmedia:conferences_updated', { detail: { conferences: list } }));
       } catch { }
+      if (onConferencesChange) {
+        onConferencesChange(list);
+      }
       return list;
     });
   };
-
-
 
   // Authentication Guard Check - Never display blank/white screen if unauthenticated
   if (!isAuthenticated) {
@@ -619,6 +624,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-sm font-bold text-slate-900 font-display">
+
                         Monthly Delegate Registrations & Revenue
                       </h3>
                       <p className="text-xs text-slate-500">Global academic attendance volume</p>
@@ -827,7 +833,15 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           {activeTab === 'conferences' && (
             <ConferenceManager
               conferences={conferences}
-              onConferencesChange={setConferences}
+              onConferencesChange={(updated) => {
+                setConferences(updated);
+                if (onConferencesChange) {
+                  onConferencesChange(updated);
+                }
+                try {
+                  window.dispatchEvent(new CustomEvent('scinsmedia:conferences_updated', { detail: { conferences: updated } }));
+                } catch { }
+              }}
               onSelectConference={onSelectConference}
               onOpenWizard={(conf) => {
                 setWizardConference(conf || null);

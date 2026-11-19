@@ -19,6 +19,7 @@ import {
 import confetti from 'canvas-confetti';
 import { Conference } from '../types';
 import { api } from '../services/api';
+import { formatDateRange } from '../utils/dateUtils';
 
 interface BrochureEnquiryModalProps {
   isOpen: boolean;
@@ -188,7 +189,7 @@ export const BrochureEnquiryModal: React.FC<BrochureEnquiryModalProps> = ({
           <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 pt-3 mt-3 border-t border-slate-100">
             <span className="flex items-center space-x-1.5">
               <Calendar className="w-3.5 h-3.5 text-[#0E7490]" />
-              <span>{conference.dates_label || `${conference.start_date} – ${conference.end_date}`}</span>
+              <span>{formatDateRange(conference.start_date, conference.end_date)}</span>
             </span>
             <span className="flex items-center space-x-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#0E7490]" />

@@ -161,9 +161,15 @@ export const api = {
   // Conferences
   getConferences: (params?: Record<string, string>) => {
     const searchParams = new URLSearchParams(params);
-    return fetchJson<Conference[]>(`${API_BASE}/conferences?${searchParams.toString()}`);
+    searchParams.set('_t', String(Date.now()));
+    return fetchJson<Conference[]>(`${API_BASE}/conferences?${searchParams.toString()}`, {
+      cache: 'no-store'
+    });
   },
-  getConferenceBySlug: (slug: string) => fetchJson<Conference>(`${API_BASE}/conferences/${slug}`),
+  getConferenceBySlug: (slug: string) =>
+    fetchJson<Conference>(`${API_BASE}/conferences/${encodeURIComponent(slug)}?_t=${Date.now()}`, {
+      cache: 'no-store'
+    }),
   createConference: (data: Partial<Conference>) =>
     fetchJson<Conference>(`${API_BASE}/conferences`, {
       method: 'POST',
@@ -671,13 +677,13 @@ export const api = {
   // Media Library
   getMediaLibrary: (category?: string) => {
     const qs = category ? `?category=${encodeURIComponent(category)}` : '';
-    return fetchJson<{ success: boolean; data: MediaAsset[] }>(`${API_BASE}/media-library${qs}`);
+    return fetchJson<MediaAsset[]>(`${API_BASE}/media-library${qs}`);
   },
 
   // Terms & Conditions
-  getTerms: () => fetchJson<{ success: boolean; data: TermsContent }>(`${API_BASE}/terms`),
+  getTerms: () => fetchJson<TermsContent>(`${API_BASE}/terms`),
   updateTerms: (data: TermsContent) =>
-    fetchJson<ApiResponse<TermsContent>>(`${API_BASE}/terms`, {
+    fetchJson<TermsContent>(`${API_BASE}/terms`, {
       method: 'PUT',
       body: JSON.stringify(data)
     }),

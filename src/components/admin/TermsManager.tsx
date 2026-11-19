@@ -37,8 +37,9 @@ export const TermsManager: React.FC<TermsManagerProps> = ({ onNavigate }) => {
     let isMounted = true;
     api.getTerms()
       .then(res => {
-        if (isMounted && res && res.data && Array.isArray(res.data.sections)) {
-          setContent(res.data);
+        const data = (res && (res as any).data) ? (res as any).data : res;
+        if (isMounted && data && Array.isArray(data.sections)) {
+          setContent(data);
         }
       })
       .catch(err => {
@@ -207,16 +208,17 @@ export const TermsManager: React.FC<TermsManagerProps> = ({ onNavigate }) => {
     setIsSaving(true);
     try {
       const res = await api.updateTerms(content);
-      if (res && res.success) {
+      const data = (res && (res as any).data) ? (res as any).data : res;
+      if (data && (Array.isArray(data.sections) || (res as any).success)) {
         setSaveSuccess(true);
-        if (res.data) {
-          setContent(res.data);
+        if (data && Array.isArray(data.sections)) {
+          setContent(data);
         }
         setTimeout(() => {
           setSaveSuccess(false);
         }, 5000);
       } else {
-        throw new Error(res?.message || 'Failed to save terms and conditions.');
+        throw new Error((res as any)?.message || 'Failed to save terms and conditions.');
       }
     } catch (err: any) {
       console.error('Error saving terms:', err);

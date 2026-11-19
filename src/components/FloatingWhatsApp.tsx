@@ -9,7 +9,7 @@ interface FloatingWhatsAppProps {
 
 export const FloatingWhatsApp: React.FC<FloatingWhatsAppProps> = ({
   phoneNumber: propPhoneNumber,
-  defaultMessage = 'Hello SCINS MEDIA, I would like to know more about your conferences and registration.'
+  defaultMessage = 'Hello Scins Media.'
 }) => {
   const DEFAULT_NUMBER = '+1 307-357-9814';
 

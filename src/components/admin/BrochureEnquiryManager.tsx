@@ -20,6 +20,7 @@ import {
 import { BrochureEnquiry, Conference } from '../../types';
 import { api } from '../../services/api';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
+import { formatDisplayDate } from '../../utils/dateUtils';
 
 interface BrochureEnquiryManagerProps {
   enquiries: BrochureEnquiry[];
@@ -392,13 +393,7 @@ export const BrochureEnquiryManager: React.FC<BrochureEnquiryManagerProps> = ({
                       <div className="flex items-center space-x-1">
                         <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                         <span>
-                          {item.created_at
-                            ? new Date(item.created_at).toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric'
-                              })
-                            : '—'}
+                          {formatDisplayDate(item.created_at) || '—'}
                         </span>
                       </div>
                       <div className="text-[10px] text-slate-400 mt-0.5">
@@ -607,7 +602,7 @@ export const BrochureEnquiryManager: React.FC<BrochureEnquiryManagerProps> = ({
               <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
                 <span className="flex items-center space-x-1">
                   <Clock className="w-3.5 h-3.5" />
-                  <span>Submitted on: {new Date(selectedEnquiry.created_at).toLocaleString()}</span>
+                  <span>Submitted on: {formatDisplayDate(selectedEnquiry.created_at)}</span>
                 </span>
               </div>
             </div>

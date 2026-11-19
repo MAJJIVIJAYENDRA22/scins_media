@@ -27,6 +27,7 @@ import { AbstractSubmission, Conference } from '../../types';
 import { api } from '../../services/api';
 import { MediaUploadInput } from './MediaUploadInput';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
+import { formatDisplayDate } from '../../utils/dateUtils';
 
 interface AbstractManagerProps {
   abstracts: AbstractSubmission[];
@@ -477,7 +478,7 @@ export const AbstractManager: React.FC<AbstractManagerProps> = ({
                           {item.submission_id}
                         </button>
                         <div className="text-slate-500 text-[11px] font-mono mt-1 whitespace-nowrap">
-                          {item.created_at?.substring(0, 10)}
+                          {formatDisplayDate(item.created_at)}
                         </div>
                         <div className="text-[10px] text-slate-400">
                           {item.created_at?.substring(11, 16)}
@@ -660,7 +661,7 @@ export const AbstractManager: React.FC<AbstractManagerProps> = ({
                 </div>
                 <div className="text-right shrink-0">
                   <span className="text-[10px] text-slate-400 uppercase font-semibold block">Submission Date</span>
-                  <span className="font-mono text-slate-700 text-xs font-semibold">{selectedAbstract.created_at}</span>
+                  <span className="font-mono text-slate-700 text-xs font-semibold">{formatDisplayDate(selectedAbstract.created_at)}</span>
                 </div>
               </div>
 

@@ -22,6 +22,7 @@ import confetti from 'canvas-confetti';
 import { Conference } from '../types';
 import { api } from '../services/api';
 import { getTierSchedules, getCategoryTierPrice } from '../utils/pricingTiers';
+import { formatDisplayDate, formatDateRange } from '../utils/dateUtils';
 
 interface ConferenceRegisterModalProps {
   isOpen: boolean;
@@ -177,7 +178,7 @@ export const ConferenceRegisterModal: React.FC<ConferenceRegisterModalProps> = (
         amount: catPrice,
         currency: 'USD',
         attendance_mode: formData.attendanceMode,
-        created_at: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+        created_at: formatDisplayDate(new Date())
       });
 
       setSubmitted(true);
@@ -237,7 +238,7 @@ export const ConferenceRegisterModal: React.FC<ConferenceRegisterModalProps> = (
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 pt-3 mt-3 border-t border-slate-800/80">
             <span className="flex items-center space-x-1">
               <Calendar className="w-3.5 h-3.5 text-teal-400" />
-              <span>{conference.dates_label || `${conference.start_date} – ${conference.end_date}`}</span>
+              <span>{formatDateRange(conference.start_date, conference.end_date)}</span>
             </span>
             <span className="flex items-center space-x-1">
               <MapPin className="w-3.5 h-3.5 text-teal-400" />

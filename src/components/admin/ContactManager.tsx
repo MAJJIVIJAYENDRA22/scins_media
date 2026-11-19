@@ -12,6 +12,7 @@ import {
 import { ContactEnquiry } from '../../types';
 import { api } from '../../services/api';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
+import { formatDisplayDate } from '../../utils/dateUtils';
 
 interface ContactManagerProps {
   submissions: ContactEnquiry[];
@@ -271,7 +272,7 @@ export const ContactManager: React.FC<ContactManagerProps> = ({
                   <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
                     {/* Date */}
                     <td className="p-4 align-top text-slate-500 font-mono text-[11px] whitespace-nowrap">
-                      {item.created_at?.substring(0, 10)}
+                      {formatDisplayDate(item.created_at)}
                       <div className="text-[10px] text-slate-400">
                         {item.created_at?.substring(11, 16)}
                       </div>
@@ -364,7 +365,7 @@ export const ContactManager: React.FC<ContactManagerProps> = ({
                   Inquiry Details
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Received on {selectedEnquiry.created_at}
+                  Received on {formatDisplayDate(selectedEnquiry.created_at)}
                 </p>
               </div>
               <button

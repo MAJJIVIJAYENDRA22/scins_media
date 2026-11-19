@@ -39,6 +39,7 @@ import { SessionDetailModal } from '../components/SessionDetailModal';
 import { ScientificSessionsSection } from '../components/ScientificSessionsSection';
 import { ConferenceContactSection, hasSecretariatData } from '../components/ConferenceContactSection';
 import { sortByStartTime } from '../utils/timeUtils';
+import { formatDisplayDate, formatDateRange } from '../utils/dateUtils';
 import { api } from '../services/api';
 import { setConferenceDetailSeo } from '../utils/seo';
 import { getCategoryCurrencyPrice, getCurrencySymbol, getAvailableCurrenciesForConference } from '../utils/pricingTiers';
@@ -478,17 +479,15 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
   const getDayDateLabel = (day: 'Day 1' | 'Day 2') => {
     try {
       if (day === 'Day 1' && conference.start_date) {
-        const d = new Date(conference.start_date);
-        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return formatDisplayDate(conference.start_date);
       }
       if (day === 'Day 2' && conference.end_date) {
-        const d = new Date(conference.end_date);
-        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return formatDisplayDate(conference.end_date);
       }
     } catch {
       // fallback
     }
-    return day === 'Day 1' ? 'Jun 22' : 'Jun 23';
+    return day === 'Day 1' ? (formatDisplayDate(conference.start_date) || 'Day 1') : (formatDisplayDate(conference.end_date) || 'Day 2');
   };
 
   const hasVenueData = Boolean(
@@ -560,7 +559,7 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                   <Calendar className="w-4 h-4 text-teal-400 flex-shrink-0" />
                   <div className="min-w-0">
                     <span className="text-slate-400 block text-[9px] uppercase font-bold tracking-wider">Dates</span>
-                    <span className="font-semibold text-white truncate block">{conference.start_date} to {conference.end_date}</span>
+                    <span className="font-semibold text-white truncate block">{formatDateRange(conference.start_date, conference.end_date, ' to ')}</span>
                   </div>
                 </div>
 

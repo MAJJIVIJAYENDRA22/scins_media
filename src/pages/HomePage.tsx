@@ -49,10 +49,13 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, []);
 
   // Display upcoming conferences dynamically sorted by date
-  const ongoingConferences = useMemo(() => {
-    const published = conferences.filter(c => c.status === 'published' || !c.status);
-    return sortConferencesDynamically(published).slice(0, 3);
+  const publishedConferences = useMemo(() => {
+    return conferences.filter(c => c.status === 'published' || !c.status);
   }, [conferences]);
+
+  const ongoingConferences = useMemo(() => {
+    return sortConferencesDynamically(publishedConferences).slice(0, 6);
+  }, [publishedConferences]);
 
   return (
     <div id="scinsmedia-home-page" className="min-h-screen bg-[#F8FAFC] text-slate-900 overflow-x-hidden pt-20">
@@ -245,7 +248,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   }}
                   className="inline-flex items-center justify-center space-x-1.5 px-6 py-2.5 text-xs font-semibold text-slate-700 hover:text-teal-900 bg-white hover:bg-slate-50 border border-slate-300 hover:border-teal-500 rounded-full shadow-xs hover:shadow-sm transition-all cursor-pointer"
                 >
-                  <span>Show More ↓</span>
+                  <span>{publishedConferences.length > ongoingConferences.length ? `View All ${publishedConferences.length} Conferences →` : 'Browse Conference Directory →'}</span>
                 </a>
               </div>
             </>

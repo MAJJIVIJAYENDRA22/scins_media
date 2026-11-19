@@ -3,6 +3,7 @@
 // =============================================================================
 
 import { Conference } from '../types';
+import { formatDateRange } from './dateUtils';
 
 export const SITE_DOMAIN = 'https://scinsmedia.com';
 export const SITE_NAME = 'SCINS MEDIA';
@@ -202,7 +203,7 @@ export function setConferencesListSeo(count = 12): void {
 }
 
 export function setConferenceDetailSeo(conf: Conference): void {
-  const dates = (conf as any).dates_label || `${conf.start_date} – ${conf.end_date}`;
+  const dates = formatDateRange(conf.start_date, conf.end_date);
   const location = [conf.city, conf.country].filter(Boolean).join(', ') || 'Europe';
   const customTitle = conf.meta_title || `${conf.short_title || conf.title} | ${conf.city} 2026`;
   const fullTitle = `${customTitle} | SCINS MEDIA`;

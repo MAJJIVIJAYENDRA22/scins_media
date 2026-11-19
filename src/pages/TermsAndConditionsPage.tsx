@@ -15,8 +15,9 @@ export const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ 
     let isMounted = true;
     api.getTerms()
       .then(res => {
-        if (isMounted && res && res.data && Array.isArray(res.data.sections)) {
-          setContent(res.data);
+        const data = (res && (res as any).data) ? (res as any).data : res;
+        if (isMounted && data && Array.isArray(data.sections)) {
+          setContent(data);
         }
       })
       .catch(err => {

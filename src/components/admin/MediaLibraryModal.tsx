@@ -56,8 +56,9 @@ export const MediaLibraryModal: React.FC<MediaLibraryModalProps> = ({
     setIsLoading(true);
     try {
       const res = await api.getMediaLibrary();
-      if (res && res.success && Array.isArray(res.data)) {
-        setAssets(res.data);
+      const assetsList = Array.isArray(res) ? res : (res && Array.isArray((res as any).data) ? (res as any).data : []);
+      if (assetsList.length > 0) {
+        setAssets(assetsList);
       }
     } catch (err) {
       console.warn('Could not load media library:', err);

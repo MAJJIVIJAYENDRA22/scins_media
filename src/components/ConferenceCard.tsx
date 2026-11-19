@@ -1,6 +1,7 @@
 import React from 'react';
 import { Calendar, MapPin, ArrowRight, FileText, CheckCircle } from 'lucide-react';
 import { Conference } from '../types';
+import { formatDisplayDate, formatDateRange } from '../utils/dateUtils';
 
 interface ConferenceCardProps {
   conference: Conference;
@@ -50,7 +51,7 @@ export const ConferenceCard: React.FC<ConferenceCardProps> = ({
           <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
             <span className="flex items-center text-teal-800 font-semibold bg-teal-50 px-2 py-0.5 rounded-md">
               <Calendar className="w-3.5 h-3.5 mr-1 text-teal-600" />
-              {conference.start_date} – {conference.end_date}
+              {formatDateRange(conference.start_date, conference.end_date)}
             </span>
             <span className="uppercase text-[10px] font-bold tracking-wider text-slate-400 bg-slate-100 px-2 py-0.5 rounded">
               {conference.mode}
@@ -83,11 +84,11 @@ export const ConferenceCard: React.FC<ConferenceCardProps> = ({
         <div className="pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px]">
           <div>
             <span className="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">Abstract Due</span>
-            <span className="font-semibold text-slate-800">{conference.abstract_deadline}</span>
+            <span className="font-semibold text-slate-800">{formatDisplayDate(conference.abstract_deadline)}</span>
           </div>
           <div>
             <span className="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">Early Bird</span>
-            <span className="font-bold text-[#0E7490]">{conference.early_bird_deadline}</span>
+            <span className="font-bold text-[#0E7490]">{formatDisplayDate(conference.early_bird_deadline)}</span>
           </div>
         </div>
 

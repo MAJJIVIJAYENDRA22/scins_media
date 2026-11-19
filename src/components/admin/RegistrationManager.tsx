@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Registration, Conference, PaymentStatus, RegistrationStatus } from '../../types';
 import { api } from '../../services/api';
+import { formatDisplayDate, formatDateRange } from '../../utils/dateUtils';
 
 interface RegistrationManagerProps {
   registrations: Registration[];
@@ -697,7 +698,7 @@ export const RegistrationManager: React.FC<RegistrationManagerProps> = ({
                     <h4 className="text-xs font-bold text-slate-900">{group.title}</h4>
                     {group.conference && (
                       <p className="text-[10px] text-slate-500">
-                        {group.conference.city}, {group.conference.country} • {group.conference.start_date}
+                        {group.conference.city}, {group.conference.country} • {formatDateRange(group.conference.start_date, group.conference.end_date)}
                       </p>
                     )}
                   </div>

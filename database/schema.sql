@@ -5,6 +5,7 @@
 -- =============================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS terms_sections;
 DROP TABLE IF EXISTS media_assets;
 DROP TABLE IF EXISTS audit_logs;
 DROP TABLE IF EXISTS payments;

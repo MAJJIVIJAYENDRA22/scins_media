@@ -16,7 +16,7 @@ import {
   Table,
   Layers
 } from 'lucide-react';
-import { api } from '../../services/api';
+import { api, getStoredAdminToken } from '../../services/api';
 
 export const DatabaseManager: React.FC = () => {
   const [dbStatus, setDbStatus] = useState<{
@@ -97,7 +97,9 @@ export const DatabaseManager: React.FC = () => {
   };
 
   const handleDownloadSchema = () => {
-    window.open('/database/schema.sql', '_blank');
+    const token = getStoredAdminToken();
+    const url = `/api/v1/database/schema.sql${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+    window.open(url, '_blank');
   };
 
   return (

@@ -6,6 +6,105 @@
  * as well as DD-MM-YYYY, DD/MM/YYYY, or other textual date representations.
  */
 
+export const SHORT_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+] as const;
+
+/**
+ * Formats any date into strict "DD MMM YYYY" format (e.g. "04 Nov 2026").
+ * Handles YYYY-MM-DD, ISO timestamps, Date objects, numeric epoch timestamps, DD-MM-YYYY, etc.
+ * Avoids UTC timezone shifts for YYYY-MM-DD strings.
+ */
+export function formatDisplayDate(dateStr?: string | number | Date | null): string {
+  if (dateStr === undefined || dateStr === null) return '';
+
+  if (typeof dateStr === 'string') {
+    const cleaned = dateStr.trim();
+    if (!cleaned || cleaned === 'null' || cleaned === 'undefined' || cleaned === 'TBD' || cleaned === 'Open') {
+      return cleaned;
+    }
+
+    // Direct YYYY-MM-DD or YYYY/MM/DD regex match to preserve exact day without timezone drift
+    const ymdMatch = cleaned.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (ymdMatch) {
+      const year = ymdMatch[1];
+      const monthIdx = parseInt(ymdMatch[2], 10) - 1;
+      const day = ymdMatch[3].padStart(2, '0');
+      if (monthIdx >= 0 && monthIdx < 12) {
+        return `${day} ${SHORT_MONTHS[monthIdx]} ${year}`;
+      }
+    }
+
+    // Direct DD-MM-YYYY or DD/MM/YYYY regex match
+    const dmyMatch = cleaned.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (dmyMatch) {
+      const day = dmyMatch[1].padStart(2, '0');
+      const monthIdx = parseInt(dmyMatch[2], 10) - 1;
+      const year = dmyMatch[3];
+      if (monthIdx >= 0 && monthIdx < 12) {
+        return `${day} ${SHORT_MONTHS[monthIdx]} ${year}`;
+      }
+    }
+
+    // Already formatted as DD MMM YYYY? e.g. "04 Nov 2026"
+    if (/^\d{2}\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{4}$/i.test(cleaned)) {
+      return cleaned;
+    }
+
+    // Parse with Date constructor
+    const d = new Date(cleaned);
+    if (!isNaN(d.getTime())) {
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = SHORT_MONTHS[d.getMonth()];
+      const year = d.getFullYear();
+      return `${day} ${month} ${year}`;
+    }
+
+    return cleaned;
+  }
+
+  if (typeof dateStr === 'number') {
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = SHORT_MONTHS[d.getMonth()];
+      const year = d.getFullYear();
+      return `${day} ${month} ${year}`;
+    }
+    return '';
+  }
+
+  if (dateStr instanceof Date) {
+    if (isNaN(dateStr.getTime())) return '';
+    const day = String(dateStr.getDate()).padStart(2, '0');
+    const month = SHORT_MONTHS[dateStr.getMonth()];
+    const year = dateStr.getFullYear();
+    return `${day} ${month} ${year}`;
+  }
+
+  return '';
+}
+
+/**
+ * Formats a conference start and end date range into:
+ * "DD MMM YYYY – DD MMM YYYY" (e.g. "04 Nov 2026 – 06 Nov 2026")
+ */
+export function formatDateRange(
+  start?: string | number | Date | null,
+  end?: string | number | Date | null,
+  separator: string = ' – '
+): string {
+  const s = formatDisplayDate(start);
+  const e = formatDisplayDate(end);
+
+  if (s && e) {
+    if (s === e) return s;
+    return `${s}${separator}${e}`;
+  }
+  return s || e || '';
+}
+
 /**
  * Parses any date string format into a numeric Unix timestamp (milliseconds).
  * Returns Infinity if the date is invalid or missing so unscheduled items sort cleanly to the end.

@@ -23,6 +23,7 @@ import {
 import confetti from 'canvas-confetti';
 import { Conference, ProposalType, ProposalSubmission } from '../types';
 import { INITIAL_CONFERENCES } from '../data/initialData';
+import { formatDisplayDate, formatDateRange } from '../utils/dateUtils';
 import { api } from '../services/api';
 
 interface ProposalSubmissionModalProps {
@@ -370,7 +371,7 @@ export const ProposalSubmissionModal: React.FC<ProposalSubmissionModalProps> = (
                     >
                       {conferences.map(c => (
                         <option key={c.id} value={c.id}>
-                          {c.title} — {c.city}, {c.country} ({c.start_date.slice(0, 7)})
+                          {c.title} — {c.city}, {c.country} ({formatDisplayDate(c.start_date)})
                         </option>
                       ))}
                     </select>
@@ -384,7 +385,7 @@ export const ProposalSubmissionModal: React.FC<ProposalSubmissionModalProps> = (
                       </div>
                       <div className="flex items-center space-x-2 text-slate-500 text-[11px]">
                         <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>Dates: {selectedConf.start_date} to {selectedConf.end_date} • Mode: {selectedConf.mode}</span>
+                        <span>Dates: {formatDateRange(selectedConf.start_date, selectedConf.end_date, ' to ')} • Mode: {selectedConf.mode}</span>
                       </div>
                     </div>
                   )}

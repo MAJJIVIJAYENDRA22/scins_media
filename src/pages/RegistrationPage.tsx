@@ -24,7 +24,7 @@ import { Conference, RegistrationCategory } from '../types';
 import { INITIAL_CONFERENCES, REGISTRATION_CATEGORIES } from '../data/initialData';
 import { api } from '../services/api';
 import { StripePaymentSection } from '../components/StripePaymentSection';
-import { isConferenceCompleted } from '../utils/dateUtils';
+import { isConferenceCompleted, formatDisplayDate, formatDateRange } from '../utils/dateUtils';
 import { getTierSchedules, getCategoryTierPrice, CURRENCY_SYMBOLS, getCurrencySymbol, getAvailableCurrenciesForConference } from '../utils/pricingTiers';
 
 interface RegistrationPageProps {
@@ -41,39 +41,12 @@ interface RegistrationPageProps {
 // Helpers for conference date and location formatting
 export const getConferenceDates = (c?: Conference): string => {
   if (!c) return '';
+  if (c.start_date && c.end_date) {
+    return formatDateRange(c.start_date, c.end_date);
+  }
   if ((c as any).dates_label) return (c as any).dates_label;
   if ((c as any).dates) return (c as any).dates;
-  if (c.start_date && c.end_date) {
-    try {
-      const sParts = String(c.start_date).trim().split('-');
-      const eParts = String(c.end_date).trim().split('-');
-      if (sParts.length === 3 && eParts.length === 3) {
-        const months = [
-          'January', 'February', 'March', 'April', 'May', 'June',
-          'July', 'August', 'September', 'October', 'November', 'December'
-        ];
-        const sYear = sParts[0];
-        const sMonth = months[parseInt(sParts[1], 10) - 1];
-        const sDay = parseInt(sParts[2], 10);
-
-        const eYear = eParts[0];
-        const eMonth = months[parseInt(eParts[1], 10) - 1];
-        const eDay = parseInt(eParts[2], 10);
-
-        if (sMonth && eMonth) {
-          if (sMonth === eMonth && sYear === eYear) {
-            return `${sMonth} ${sDay}–${eDay}, ${sYear}`;
-          } else if (sYear === eYear) {
-            return `${sMonth} ${sDay} – ${eMonth} ${eDay}, ${sYear}`;
-          } else {
-            return `${sMonth} ${sDay}, ${sYear} – ${eMonth} ${eDay}, ${sYear}`;
-          }
-        }
-      }
-    } catch (_) { }
-    return `${c.start_date} – ${c.end_date}`;
-  }
-  return c.start_date || c.end_date || '';
+  return formatDisplayDate(c.start_date || c.end_date) || '';
 };
 
 export const getConferenceLocation = (c?: Conference): string => {
@@ -1123,8 +1096,8 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                             {tierSchedules.activeTier === 'tier3' && 'Final Call Standard Registration is Active!'}
                           </span>
                           <span className="text-[11px] block text-slate-600 mt-0.5">
-                            {tierSchedules.activeTier === 'tier1' && (tierSchedules.tier1.endDate ? `Register on or before ${tierSchedules.tier1.endDate} to secure early bird discount rates.` : 'Discounted Early Bird rates automatically applied at checkout.')}
-                            {tierSchedules.activeTier === 'tier2' && (tierSchedules.tier2.endDate ? `Early Bird has closed. First Call promotional pricing applies until ${tierSchedules.tier2.endDate}.` : 'First Call rates automatically applied at checkout.')}
+                            {tierSchedules.activeTier === 'tier1' && (tierSchedules.tier1.endDate ? `Register on or before ${formatDisplayDate(tierSchedules.tier1.endDate)} to secure early bird discount rates.` : 'Discounted Early Bird rates automatically applied at checkout.')}
+                            {tierSchedules.activeTier === 'tier2' && (tierSchedules.tier2.endDate ? `Early Bird has closed. First Call promotional pricing applies until ${formatDisplayDate(tierSchedules.tier2.endDate)}.` : 'First Call rates automatically applied at checkout.')}
                             {tierSchedules.activeTier === 'tier3' && 'Promotional pricing periods have ended. Standard delegate registration rates now apply.'}
                           </span>
                         </div>
@@ -1150,7 +1123,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                                 <span className="text-xs">Early Bird Price</span>
                                 {tierSchedules.tier1.endDate && (
                                   <span className="text-[10px] font-normal opacity-80 lowercase whitespace-nowrap">
-                                    until {tierSchedules.tier1.endDate}
+                                    until {formatDisplayDate(tierSchedules.tier1.endDate)}
                                   </span>
                                 )}
                                 <div className="mt-1">
@@ -1179,7 +1152,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                                 <span className="text-xs">First Call Price</span>
                                 {tierSchedules.tier2.endDate && (
                                   <span className="text-[10px] font-normal opacity-80 lowercase whitespace-nowrap">
-                                    until {tierSchedules.tier2.endDate}
+                                    until {formatDisplayDate(tierSchedules.tier2.endDate)}
                                   </span>
                                 )}
                                 <div className="mt-1">
@@ -1530,7 +1503,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                           <div>
                             <div className="font-semibold text-slate-100">{accommodationDays} {accommodationDays === 1 ? 'Night' : 'Nights'} Accommodation</div>
                             <div className="text-[11px] text-slate-400">
-                              {checkInDate} to {checkOutDate} • @ {sym}{accommodationRatePerDay}/night
+                              {formatDateRange(checkInDate, checkOutDate, ' to ')} • @ {sym}{accommodationRatePerDay}/night
                             </div>
                           </div>
                         </div>
@@ -1732,7 +1705,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                       ))}
                       {accommodationRequired && accommodationDays > 0 && (
                         <div className="flex items-center justify-between text-xs text-slate-200 pt-1 border-t border-slate-800">
-                          <span>🏨 Accommodation ({accommodationDays} Nights: {checkInDate} to {checkOutDate})</span>
+                          <span>🏨 Accommodation ({accommodationDays} Nights: {formatDateRange(checkInDate, checkOutDate, ' to ')})</span>
                           <span className="font-mono text-teal-300 font-semibold">+{sym}{accommodationTotal} {currency}</span>
                         </div>
                       )}
@@ -1750,7 +1723,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
 
                 <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400 font-mono">
                   <span>Gateway: STRIPE</span>
-                  <span>Date: {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                  <span>Date: {formatDisplayDate(new Date())}</span>
                 </div>
               </div>
 

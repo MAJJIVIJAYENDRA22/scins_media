@@ -14,6 +14,7 @@ import {
 import { NewsletterSubscriber } from '../../types';
 import { api } from '../../services/api';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
+import { formatDisplayDate } from '../../utils/dateUtils';
 
 interface SubscriberManagerProps {
   subscribers: NewsletterSubscriber[];
@@ -316,7 +317,7 @@ export const SubscriberManager: React.FC<SubscriberManagerProps> = ({
 
                       {/* Subscription Date */}
                       <td className="p-4 align-middle text-slate-600 font-mono text-[11px] whitespace-nowrap">
-                        {sub.created_at?.substring(0, 10)}
+                        {formatDisplayDate(sub.created_at)}
                         <span className="text-[10px] text-slate-400 ml-1.5">
                           {sub.created_at?.substring(11, 16)}
                         </span>

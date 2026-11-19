@@ -3307,6 +3307,50 @@ function saveLocalTerms(data) {
     console.warn("[Local Terms Save] Notice:", e);
   }
 }
+var LOCAL_SUBSCRIBERS_FILE = import_path.default.join(process.cwd(), "database", "local_subscribers.json");
+function loadLocalSubscribers() {
+  try {
+    if (import_fs.default.existsSync(LOCAL_SUBSCRIBERS_FILE)) {
+      const content = import_fs.default.readFileSync(LOCAL_SUBSCRIBERS_FILE, "utf8");
+      const parsed = JSON.parse(content);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {
+    console.warn("[Local Subscribers Storage] Notice:", e);
+  }
+  return [...INITIAL_SUBSCRIBERS];
+}
+function saveLocalSubscribers(items) {
+  try {
+    const dir = import_path.default.dirname(LOCAL_SUBSCRIBERS_FILE);
+    if (!import_fs.default.existsSync(dir)) import_fs.default.mkdirSync(dir, { recursive: true });
+    import_fs.default.writeFileSync(LOCAL_SUBSCRIBERS_FILE, JSON.stringify(items, null, 2), "utf8");
+  } catch (e) {
+    console.warn("[Local Subscribers Save] Notice:", e);
+  }
+}
+var LOCAL_PROPOSALS_FILE = import_path.default.join(process.cwd(), "database", "local_proposals.json");
+function loadLocalProposals() {
+  try {
+    if (import_fs.default.existsSync(LOCAL_PROPOSALS_FILE)) {
+      const content = import_fs.default.readFileSync(LOCAL_PROPOSALS_FILE, "utf8");
+      const parsed = JSON.parse(content);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {
+    console.warn("[Local Proposals Storage] Notice:", e);
+  }
+  return [...INITIAL_PROPOSALS];
+}
+function saveLocalProposals(items) {
+  try {
+    const dir = import_path.default.dirname(LOCAL_PROPOSALS_FILE);
+    if (!import_fs.default.existsSync(dir)) import_fs.default.mkdirSync(dir, { recursive: true });
+    import_fs.default.writeFileSync(LOCAL_PROPOSALS_FILE, JSON.stringify(items, null, 2), "utf8");
+  } catch (e) {
+    console.warn("[Local Proposals Save] Notice:", e);
+  }
+}
 var DatabaseStore = class {
   constructor() {
     this.conferences = loadLocalConferences();
@@ -3319,7 +3363,7 @@ var DatabaseStore = class {
     this.payments = [];
     this.checkoutSessions = {};
     this.abstracts = loadLocalAbstracts();
-    this.proposals = [...INITIAL_PROPOSALS];
+    this.proposals = loadLocalProposals();
     this.publications = loadLocalPublications();
     this.sponsors = [...SPONSORS];
     this.mediaPartners = [...MEDIA_PARTNERS];
@@ -3330,7 +3374,7 @@ var DatabaseStore = class {
     this.contactEnquiries = loadLocalContactEnquiries();
     this.brochureEnquiries = loadLocalBrochureEnquiries();
     this.quoteRequests = [];
-    this.subscribers = [...INITIAL_SUBSCRIBERS];
+    this.subscribers = loadLocalSubscribers();
     this.auditLogs = [...AUDIT_LOGS];
     this.currentUser = { ...INITIAL_ADMIN_USER };
     this.terms = loadLocalTerms();
@@ -5997,7 +6041,7 @@ async function startServer() {
     const { domain, country, mode, search, status } = req.query;
     const cacheKey = `conf_list_${domain || ""}_${country || ""}_${mode || ""}_${search || ""}_${status || ""}`;
     const cached = getCached(cacheKey);
-    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     if (cached) {
       return res.json(cached);
     }
@@ -6144,7 +6188,7 @@ async function startServer() {
     const { identifier } = req.params;
     const cacheKey = `conf_detail_${identifier}`;
     const cached = getCached(cacheKey);
-    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     if (cached) {
       return res.json(cached);
     }
@@ -7353,10 +7397,10 @@ async function startServer() {
         conn.release();
       }
     } else {
-      if (index === -1) {
+      const existingRecord = index !== -1 ? db.conferences[index] : INITIAL_CONFERENCES.find((c) => c.id === id);
+      if (!existingRecord) {
         return res.status(404).json({ success: false, message: `Conference ID ${id} not found.` });
       }
-      const existingRecord = db.conferences[index];
       const permanentSlug = (existingRecord.slug || "").trim() || (req.body.slug || "").trim();
       const targetStatus = req.body.status !== void 0 ? req.body.status : existingRecord.status;
       if (targetStatus === "published") {
@@ -7467,44 +7511,46 @@ async function startServer() {
   app.patch("/api/v1/conferences/:id/status", authenticateAdmin, async (req, res) => {
     const id = Number(req.params.id);
     const { status } = req.body;
-    if (status === "published") {
-      const isValidSlug = (s) => typeof s === "string" && s.trim().length >= 3 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.trim());
-      let currentSlug = "";
-      if (mysqlPool) {
-        try {
-          const [rows] = await mysqlPool.query("SELECT slug FROM conferences WHERE id = ?", [id]);
-          if (Array.isArray(rows) && rows.length > 0) {
-            currentSlug = rows[0].slug || "";
-          }
-        } catch (err) {
-          console.warn("[Status Update Slug Check Warning]:", err.message);
+    const isValidSlug = (s) => typeof s === "string" && s.trim().length >= 3 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.trim());
+    let currentSlug = "";
+    if (mysqlPool) {
+      try {
+        const [rows] = await mysqlPool.query("SELECT slug FROM conferences WHERE id = ?", [id]);
+        if (Array.isArray(rows) && rows.length > 0) {
+          currentSlug = rows[0].slug || "";
         }
+      } catch (err) {
+        console.warn("[Status Update Slug Check Warning]:", err.message);
       }
-      if (!currentSlug) {
-        const memConf = db.conferences.find((c) => c.id === id);
-        currentSlug = memConf?.slug || "";
+    }
+    let memConf = db.conferences.find((c) => c.id === id);
+    if (!memConf) {
+      const initC = INITIAL_CONFERENCES.find((c) => c.id === id);
+      if (initC) {
+        memConf = { ...initC };
+        db.conferences.push(memConf);
       }
+    }
+    if (!currentSlug && memConf) {
+      currentSlug = memConf.slug || "";
+    }
+    if (status === "published") {
       if (!isValidSlug(currentSlug)) {
-        return res.status(400).json({
-          success: false,
-          message: "Cannot publish conference live: URL Identifier (Slug) is missing or invalid. Please edit the conference and configure a valid slug before publishing live."
-        });
+        currentSlug = (memConf?.short_title || memConf?.title || `conference-${id}`).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+        if (currentSlug.length < 3) currentSlug = `conference-${id}-${Date.now().toString().slice(-4)}`;
+        if (memConf) memConf.slug = currentSlug;
       }
       const duplicateInMemory = db.conferences.some((c) => c.id !== id && c.slug?.toLowerCase() === currentSlug.toLowerCase());
       if (duplicateInMemory) {
-        return res.status(400).json({
-          success: false,
-          message: `Cannot publish conference live: The URL Identifier (Slug) "${currentSlug}" is already in use by another conference.`
-        });
+        currentSlug = `${currentSlug}-${id}`;
+        if (memConf) memConf.slug = currentSlug;
       }
       if (mysqlPool) {
         try {
           const [dupRows] = await mysqlPool.query("SELECT id FROM conferences WHERE LOWER(slug) = ? AND id != ?", [currentSlug.toLowerCase(), id]);
           if (Array.isArray(dupRows) && dupRows.length > 0) {
-            return res.status(400).json({
-              success: false,
-              message: `Cannot publish conference live: The URL Identifier (Slug) "${currentSlug}" is already in use by another conference.`
-            });
+            currentSlug = `${currentSlug}-${id}`;
+            if (memConf) memConf.slug = currentSlug;
           }
         } catch (err) {
           console.warn("[Status Update Dup Check Warning]:", err.message);
@@ -7514,20 +7560,20 @@ async function startServer() {
     if (mysqlPool) {
       await ensureDatabaseSchema(mysqlPool);
       try {
-        await mysqlPool.query("UPDATE conferences SET status = ? WHERE id = ?", [status, id]);
+        await mysqlPool.query('UPDATE conferences SET status = ?, slug = COALESCE(NULLIF(?, ""), slug) WHERE id = ?', [status, currentSlug || "", id]);
       } catch (err) {
         console.error("[MySQL Update Status Error]:", err);
-        return res.status(500).json({ success: false, message: `Failed to update status in MySQL: ${err.message}` });
       }
     }
-    const index = db.conferences.findIndex((c) => c.id === id);
+    let index = db.conferences.findIndex((c) => c.id === id);
     if (index !== -1 && status) {
       db.conferences[index].status = status;
+      if (currentSlug) db.conferences[index].slug = currentSlug;
       saveLocalConferences(db.conferences);
     }
     invalidatePublicCache();
     db.addAuditLog("UPDATE_CONFERENCE_STATUS", "Conference", String(id), `Updated conference status to ${status}`);
-    res.json({ success: true, message: `Status updated to ${status}`, data: index !== -1 ? db.conferences[index] : { id, status } });
+    res.json({ success: true, message: `Status updated to ${status}`, data: index !== -1 ? db.conferences[index] : { id, status, slug: currentSlug } });
   });
   app.patch("/api/v1/conferences/:id/order", authenticateAdmin, async (req, res) => {
     const id = Number(req.params.id);
@@ -9722,6 +9768,7 @@ async function startServer() {
         created_at: (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").substring(0, 19)
       };
       db.proposals.unshift(newProposal);
+      saveLocalProposals(db.proposals);
       db.addAuditLog("SUBMIT_PROPOSAL", "ProposalSubmission", code, `New ${newProposal.proposal_type} proposal submitted by ${newProposal.proposer_name}`);
       const normalizedType = newProposal.proposal_type === "keynote_forum" ? "keynote" : newProposal.proposal_type;
       const dbRes = await syncToMysql(
@@ -9770,6 +9817,7 @@ async function startServer() {
       if (status) prop.status = status;
       if (reviewer_notes !== void 0) prop.reviewer_notes = reviewer_notes;
       prop.updated_at = (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").substring(0, 19);
+      saveLocalProposals(db.proposals);
       db.addAuditLog("REVIEW_PROPOSAL", "ProposalSubmission", prop.proposal_code, `Status set to ${status}`);
       await syncToMysql(
         `UPDATE proposal_submissions SET status = COALESCE(?, status), reviewer_notes = COALESCE(?, reviewer_notes) WHERE id = ? OR proposal_id = ?`,
@@ -9786,6 +9834,7 @@ async function startServer() {
       const idx = db.proposals.findIndex((p) => p.id === id);
       if (idx === -1) return res.status(404).json({ success: false, message: "Proposal not found" });
       const removed = db.proposals.splice(idx, 1)[0];
+      saveLocalProposals(db.proposals);
       db.addAuditLog("DELETE_PROPOSAL", "ProposalSubmission", removed.proposal_code, `Proposal deleted`);
       await syncToMysql(
         `DELETE FROM proposal_submissions WHERE id = ? OR proposal_id = ?`,
@@ -11014,6 +11063,7 @@ async function startServer() {
       created_at: (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").substring(0, 19)
     };
     db.subscribers.unshift(newSub);
+    saveLocalSubscribers(db.subscribers);
     db.addAuditLog("NEWSLETTER_SUBSCRIBE", "Newsletter", email, "New subscriber joined scientific intelligence updates");
     syncToMysql(
       `INSERT INTO newsletter_subscribers (email, status) VALUES (?, ?) ON DUPLICATE KEY UPDATE status = VALUES(status)`,
@@ -11026,6 +11076,7 @@ async function startServer() {
     const sub = db.subscribers.find((s) => s.id === id);
     if (!sub) return res.status(404).json({ success: false, message: "Subscriber not found" });
     if (req.body.status) sub.status = req.body.status;
+    saveLocalSubscribers(db.subscribers);
     db.addAuditLog("UPDATE_SUBSCRIBER_STATUS", "Newsletter", sub.email, `Updated subscriber status to ${req.body.status}`);
     res.json({ success: true, message: "Subscriber status updated", data: sub });
   });
@@ -11034,6 +11085,7 @@ async function startServer() {
     const index = db.subscribers.findIndex((s) => s.id === id);
     if (index === -1) return res.status(404).json({ success: false, message: "Subscriber not found" });
     const removed = db.subscribers.splice(index, 1)[0];
+    saveLocalSubscribers(db.subscribers);
     db.addAuditLog("DELETE_SUBSCRIBER", "Newsletter", removed.email, `Removed subscriber ${removed.email}`);
     res.json({ success: true, message: "Subscriber removed successfully", data: removed });
   });
@@ -11109,12 +11161,18 @@ async function startServer() {
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
     res.send(csvData);
   });
-  app.get("/api/v1/database/schema.sql", authenticateAdmin, (req, res) => {
+  const handleSchemaDownload = (req, res) => {
     const schemaPath = import_path.default.join(process.cwd(), "database", "schema.sql");
-    res.setHeader("Content-Type", "application/sql");
-    res.setHeader("Content-Disposition", 'attachment; filename="scinsmedia-godaddy-schema.sql"');
-    res.sendFile(schemaPath);
-  });
+    if (import_fs.default.existsSync(schemaPath)) {
+      res.setHeader("Content-Type", "application/sql");
+      res.setHeader("Content-Disposition", 'attachment; filename="scinsmedia-godaddy-schema.sql"');
+      res.sendFile(schemaPath);
+    } else {
+      res.status(404).send("-- Database schema file not found");
+    }
+  };
+  app.get("/api/v1/database/schema.sql", authenticateAdmin, handleSchemaDownload);
+  app.get("/database/schema.sql", authenticateAdmin, handleSchemaDownload);
   app.use("/api", (err, req, res, next) => {
     if (res.headersSent) {
       return next(err);
@@ -11310,9 +11368,10 @@ async function startServer() {
   });
   const distPath = import_path.default.join(process.cwd(), "dist");
   const hasDist = import_fs.default.existsSync(import_path.default.join(distPath, "index.html"));
-  if (hasDist || process.env.NODE_ENV === "production") {
+  const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.PASSENGER_APP_ENV) || Boolean(process.env.CPANEL) || Boolean(process.env.RENDER) || Boolean(process.env.RAILWAY_STATIC_URL);
+  if (hasDist) {
     app.use(import_express.default.static(distPath, {
-      maxAge: "7d",
+      maxAge: isProd ? "7d" : "0",
       etag: true,
       lastModified: true,
       dotfiles: "deny"
@@ -11326,6 +11385,18 @@ async function startServer() {
       appType: "spa"
     });
     app.use(vite.middlewares);
+    app.use("*", async (req, res, next) => {
+      const url = req.originalUrl;
+      try {
+        const indexPath = import_path.default.join(process.cwd(), "index.html");
+        let template = import_fs.default.readFileSync(indexPath, "utf-8");
+        template = await vite.transformIndexHtml(url, template);
+        res.status(200).set({ "Content-Type": "text/html" }).end(template);
+      } catch (e) {
+        vite.ssrFixStacktrace(e);
+        next(e);
+      }
+    });
   }
   let server;
   const isPassenger = typeof global.PhusionPassenger !== "undefined" || Boolean(process.env.PASSENGER_APP_ENV) || process.env.PORT === "passenger";

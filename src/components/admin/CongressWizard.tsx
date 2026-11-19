@@ -70,7 +70,7 @@ import { SpeakerEditModal } from './SpeakerEditModal';
 import { PublicCardPreviewModal } from './PublicCardPreviewModal';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { api } from '../../services/api';
-import { toDateInputValue } from '../../utils/dateUtils';
+import { toDateInputValue, formatDisplayDate, formatDateRange } from '../../utils/dateUtils';
 import { getTierSchedules, validateTierDates, CURRENCY_SYMBOLS, getCurrencySymbol } from '../../utils/pricingTiers';
 import {
   SPONSORS,
@@ -4854,7 +4854,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                         id="wizard-secretariat-dates-input"
                         value={formData.secretariat_dates ?? ''}
                         onChange={e => setFormData(prev => ({ ...prev, secretariat_dates: e.target.value }))}
-                        placeholder={formData.start_date && formData.end_date ? `${formData.start_date} – ${formData.end_date}` : 'e.g. September 14–16, 2026'}
+                        placeholder={formatDateRange(formData.start_date, formData.end_date) || 'e.g. 14 Sep 2026 – 16 Sep 2026'}
                         className="w-full text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:bg-white transition-all shadow-2xs"
                       />
                     </div>
@@ -4964,7 +4964,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs text-slate-600">
                         <div className="flex items-center space-x-1.5 truncate">
                           <Calendar className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                          <span className="truncate">{formData.secretariat_dates || (formData.start_date && formData.end_date ? `${formData.start_date} – ${formData.end_date}` : formData.start_date || 'Dates TBD')}</span>
+                          <span className="truncate">{formData.secretariat_dates || formatDateRange(formData.start_date, formData.end_date) || (formData.start_date ? formatDisplayDate(formData.start_date) : 'Dates TBD')}</span>
                         </div>
                         <div className="flex items-center space-x-1.5 truncate">
                           <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
@@ -5014,7 +5014,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                   <span className="font-mono text-teal-800">{formData.conference_code}</span>
                 </div>
                 <div className="text-slate-600">
-                  {formData.city}, {formData.country} • {formData.start_date} to {formData.end_date} • {formData.mode.toUpperCase()}
+                  {formData.city}, {formData.country} • {formatDateRange(formData.start_date, formData.end_date, ' to ')} • {formData.mode.toUpperCase()}
                 </div>
                 <div className="text-slate-500 text-[11px]">
                   {formData.sessions.length} Scientific Sessions • {formData.speakers.length} Keynote Speakers • {formData.committee.length} Committee Members • {formData.categories.length} Pricing Packages • 🏨 Accommodation (${formData.accommodation_price_per_day || 120}/night) • ✉️ {formData.support_email || 'scinsmedia@gmail.com'}
