@@ -30,7 +30,7 @@ export const Footer: React.FC<FooterProps> = ({
       const saved = typeof window !== 'undefined' ? localStorage.getItem('scins_organization_info') : null;
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.headquarters_location === 'Estonia, Europe') {
+        if (parsed.headquarters_location === 'Estonia, Europe' || parsed.headquarters_location === '30 N Gould St Ste R, Sheridan, WY 82801, USA') {
           parsed.headquarters_location = INITIAL_ORGANIZATION_INFO.headquarters_location;
         }
         if (parsed.editorial_location === 'Estonia, Europe') {
@@ -48,7 +48,7 @@ export const Footer: React.FC<FooterProps> = ({
         const saved = localStorage.getItem('scins_organization_info');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed.headquarters_location === 'Estonia, Europe') {
+          if (parsed.headquarters_location === 'Estonia, Europe' || parsed.headquarters_location === '30 N Gould St Ste R, Sheridan, WY 82801, USA') {
             parsed.headquarters_location = INITIAL_ORGANIZATION_INFO.headquarters_location;
           }
           if (parsed.editorial_location === 'Estonia, Europe') {
@@ -220,19 +220,16 @@ export const Footer: React.FC<FooterProps> = ({
             </ul>
           </div>
 
-          {/* Col 4: Secretariat & Location (3 cols) */}
+          {/* Col 4: Location (3 cols) */}
           <div className="lg:col-span-3 space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-white font-mono flex items-center space-x-1.5">
               <Building className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-              <span>Secretariat & Location</span>
+              <span>Location:</span>
             </h4>
             <div className="space-y-2.5 text-xs text-slate-300">
-              <div className="font-bold text-slate-100 font-display text-sm tracking-tight">
-                {orgInfo.headquarters_title || 'Global Secretariat & Headquarters'}
-              </div>
               <div className="flex items-start space-x-2 text-slate-300">
                 <MapPin className="w-3.5 h-3.5 text-teal-400 shrink-0 mt-0.5" />
-                <span>{orgInfo.headquarters_location || '30 N Gould St Ste R, Sheridan, WY 82801, USA'}</span>
+                <span>{orgInfo.headquarters_location || 'USA'}</span>
               </div>
               <div className="flex items-center space-x-2 pt-0.5">
                 <Mail className="w-3.5 h-3.5 text-teal-400 shrink-0" />

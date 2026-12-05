@@ -9,7 +9,7 @@ export const ContactPage: React.FC = () => {
       const saved = typeof window !== 'undefined' ? localStorage.getItem('scins_organization_info') : null;
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.headquarters_location === 'Estonia, Europe') {
+        if (parsed.headquarters_location === 'Estonia, Europe' || parsed.headquarters_location === '30 N Gould St Ste R, Sheridan, WY 82801, USA') {
           parsed.headquarters_location = INITIAL_ORGANIZATION_INFO.headquarters_location;
         }
         if (parsed.editorial_location === 'Estonia, Europe') {
@@ -27,7 +27,7 @@ export const ContactPage: React.FC = () => {
         const saved = localStorage.getItem('scins_organization_info');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed.headquarters_location === 'Estonia, Europe') {
+          if (parsed.headquarters_location === 'Estonia, Europe' || parsed.headquarters_location === '30 N Gould St Ste R, Sheridan, WY 82801, USA') {
             parsed.headquarters_location = INITIAL_ORGANIZATION_INFO.headquarters_location;
           }
           if (parsed.editorial_location === 'Estonia, Europe') {
@@ -95,16 +95,13 @@ export const ContactPage: React.FC = () => {
             <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#0E7490] font-mono block mb-1">
-                  Secretariat & Location
+                  Location:
                 </span>
-                <h3 className="text-lg font-bold text-slate-900 font-display">
-                  {orgInfo.headquarters_title || 'Global Secretariat & Headquarters'}
-                </h3>
               </div>
               <div className="space-y-3 text-xs sm:text-sm text-slate-600">
                 <div className="flex items-start">
                   <MapPin className="w-4 h-4 text-[#0E7490] mr-2.5 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700 font-medium">{orgInfo.headquarters_location || '30 N Gould St Ste R, Sheridan, WY 82801, USA'}</span>
+                  <span className="text-slate-700 font-medium">{orgInfo.headquarters_location || 'USA'}</span>
                 </div>
                 <div className="flex items-center">
                   <Mail className="w-4 h-4 text-[#0E7490] mr-2.5 flex-shrink-0" />

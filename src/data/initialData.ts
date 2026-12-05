@@ -2579,8 +2579,8 @@ export interface OrganizationLocationInfo {
 
 export const INITIAL_ORGANIZATION_INFO: OrganizationLocationInfo = {
   organization_name: 'SCINS Media International',
-  headquarters_title: 'Global Secretariat & Headquarters',
-  headquarters_location: '30 N Gould St Ste R, Sheridan, WY 82801, USA',
+  headquarters_title: '',
+  headquarters_location: 'USA',
   secretariat_email: 'scinsmedia@gmail.com',
   editorial_title: 'Editorial & Publications Secretariat',
   editorial_location: '30 N Gould St Ste R, Sheridan, WY 82801, USA',

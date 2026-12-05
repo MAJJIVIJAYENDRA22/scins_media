@@ -1117,7 +1117,8 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
   const handleAddCategory = (confIdOverride?: number) => {
     const nextId = Math.max(...(formData.categories || []).map(c => c.id || 0), 0) + 1;
-    const targetConfId = confIdOverride || initialConference?.id || formData.id || 1;
+    const validOverride = typeof confIdOverride === 'number' && Number.isFinite(confIdOverride) ? confIdOverride : undefined;
+    const targetConfId = validOverride ?? initialConference?.id ?? (formData as any).id ?? 1;
     const std = 800;
     const eb = 650;
     const t2 = 725;
@@ -1556,6 +1557,9 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
           const t2 = Number(cat.tier2_price ?? Math.round((t1 + t3) / 2));
           return {
             ...cat,
+            conference_id: typeof cat.conference_id === 'number' && Number.isFinite(cat.conference_id)
+              ? cat.conference_id
+              : (initialConference?.id || 1),
             price: t3,
             standard_fee: t3,
             tier3_price: t3,
@@ -3655,7 +3659,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                 <div className="flex items-center space-x-2">
                   <button
                     type="button"
-                    onClick={handleAddCategory}
+                    onClick={() => handleAddCategory()}
                     className="px-3.5 py-1.5 bg-teal-800 hover:bg-teal-900 text-white rounded-xl text-xs font-bold flex items-center space-x-1.5 shadow-2xs cursor-pointer transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />

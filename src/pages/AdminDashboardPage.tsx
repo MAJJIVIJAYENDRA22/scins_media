@@ -245,7 +245,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const saved = typeof window !== 'undefined' ? localStorage.getItem('scins_organization_info') : null;
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.headquarters_location === 'Estonia, Europe') {
+        if (parsed.headquarters_location === 'Estonia, Europe' || parsed.headquarters_location === '30 N Gould St Ste R, Sheridan, WY 82801, USA') {
           parsed.headquarters_location = INITIAL_ORGANIZATION_INFO.headquarters_location;
         }
         if (parsed.editorial_location === 'Estonia, Europe') {
