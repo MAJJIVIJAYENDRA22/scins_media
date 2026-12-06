@@ -387,12 +387,12 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
 
   // Filter Schedule by active day and conference, arranged chronologically by Start Time
   const daySchedule = useMemo(() => {
-    const rawSchedule = conference.schedule && conference.schedule.length > 0 
-      ? conference.schedule 
+    const rawSchedule = conference.schedule && conference.schedule.length > 0
+      ? conference.schedule
       : (conference.id === 1 ? SCHEDULE_ITEMS : []);
     const forConf = rawSchedule.filter(
-      item => (item.conference_id ? item.conference_id === conference.id : true) && 
-              (item.day_label === activeDay || (activeDay === 'Day 1' ? item.day_number === 1 : item.day_number === 2))
+      item => (item.conference_id ? item.conference_id === conference.id : true) &&
+        (item.day_label === activeDay || (activeDay === 'Day 1' ? item.day_number === 1 : item.day_number === 2))
     );
     return sortByStartTime(forConf);
   }, [conference.id, conference.schedule, activeDay]);
@@ -423,11 +423,11 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
           : (c.features && c.features.length > 0)
             ? c.features
             : [
-                'Access to all scientific sessions & keynotes',
-                'Conference kit, badge & printed abstracts book',
-                'Daily organic networking luncheon & coffee breaks',
-                'Official Certificate of Attendance / Presentation'
-              ]
+              'Access to all scientific sessions & keynotes',
+              'Conference kit, badge & printed abstracts book',
+              'Daily organic networking luncheon & coffee breaks',
+              'Official Certificate of Attendance / Presentation'
+            ]
       };
     });
   }, [conference.categories, conference.id]);
@@ -730,11 +730,11 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
               {(conference.about_highlights && conference.about_highlights.length > 0
                 ? conference.about_highlights
                 : [
-                    'Over 450+ physical attendees from 48 nations',
-                    '20 specialized scientific tracks & breakout rooms',
-                    'Elsevier Scopus-indexed special issue publication',
-                    'Direct B2B technology transfer & venture showcase'
-                  ]
+                  'Over 450+ physical attendees from 48 nations',
+                  '20 specialized scientific tracks & breakout rooms',
+                  'Elsevier Scopus-indexed special issue publication',
+                  'Direct B2B technology transfer & venture showcase'
+                ]
               ).map((point, idx) => (
                 <div key={idx} className="flex items-center text-xs font-medium text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200">
                   <CheckCircle2 className="w-4 h-4 text-teal-600 mr-2 flex-shrink-0" />
@@ -795,7 +795,7 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
         >
           {/* Subtle background glow */}
           <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-teal-500/5 rounded-full blur-[120px] pointer-events-none" />
-          
+
           {/* Navigation Controls Header */}
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 mb-6 flex items-center justify-between">
             <div className="flex items-center space-x-2">
@@ -872,11 +872,11 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                     <div className="inline-flex items-center space-x-2 bg-teal-950/60 border border-teal-800/80 px-3 py-1 rounded-full text-xs font-bold text-teal-300">
                       <span>{item.badge}</span>
                     </div>
-                    
+
                     <h3 className="text-3xl sm:text-4xl font-bold font-display text-white tracking-tight">
                       {item.heading}
                     </h3>
-                    
+
                     <div className="relative">
                       {/* Big decorative quote mark */}
                       <span className="absolute -left-6 -top-6 text-7xl font-serif text-teal-500/10 pointer-events-none">“</span>
@@ -884,7 +884,7 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                         {item.message}
                       </p>
                     </div>
-                    
+
                     <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="text-xs text-slate-400">
                         {item.footerText}
@@ -913,11 +913,10 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                   key={idx}
                   onClick={() => scrollToSlide(idx)}
                   aria-label={`Go to slide ${idx + 1}`}
-                  className={`transition-all duration-300 rounded-full cursor-pointer ${
-                    idx === carouselIndex
+                  className={`transition-all duration-300 rounded-full cursor-pointer ${idx === carouselIndex
                       ? 'w-7 h-2 bg-teal-400'
                       : 'w-2 h-2 bg-slate-700 hover:bg-slate-500'
-                  }`}
+                    }`}
                 />
               ))}
             </div>
@@ -1056,11 +1055,10 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                     key={day}
                     type="button"
                     onClick={() => setActiveDay(day)}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs ${
-                      activeDay === day
+                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs ${activeDay === day
                         ? 'bg-[#0A2540] text-white shadow-md'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
+                      }`}
                   >
                     {day} ({getDayDateLabel(day)})
                   </button>
@@ -1086,9 +1084,6 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                       <span className="text-[10px] font-bold uppercase bg-slate-200 text-slate-700 px-2 py-0.5 rounded">
                         {item.room}
                       </span>
-                      {item.track && (
-                        <span className="text-[10px] text-slate-500">• {item.track}</span>
-                      )}
                     </div>
                     <h4 className="text-sm font-bold text-slate-900 mt-1 leading-snug font-display">{item.title}</h4>
                     {item.speaker_name && (
@@ -1206,103 +1201,103 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                     </h3>
                   </div>
 
-                {/* Venue Address */}
-                <div className="flex items-start space-x-3 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
-                  <MapPin className="w-5 h-5 text-teal-600 shrink-0 mt-0.5" />
-                  <div className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
-                    {conference.venue_address || `${conference.city}, ${conference.country}`}
+                  {/* Venue Address */}
+                  <div className="flex items-start space-x-3 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                    <MapPin className="w-5 h-5 text-teal-600 shrink-0 mt-0.5" />
+                    <div className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+                      {conference.venue_address || `${conference.city}, ${conference.country}`}
+                    </div>
+                  </div>
+
+                  {/* Description */}
+                  {conference.venue_description && (
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      {conference.venue_description}
+                    </p>
+                  )}
+
+                  {/* Amenities / Key Badges */}
+                  <div className="pt-2 border-t border-slate-100">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3">
+                      Facility Highlights
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5 text-xs text-slate-700">
+                      <div className="flex items-center space-x-2">
+                        <div className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
+                        <span>Auditorium Plenaries</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <div className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
+                        <span>Breakout Session Halls</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <div className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
+                        <span>High-Speed WiFi</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <div className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
+                        <span>Transit Connected</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Description */}
-                {conference.venue_description && (
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    {conference.venue_description}
-                  </p>
+                {/* Venue Photo / Exterior Image (only displayed if specifically uploaded for this conference) */}
+                {Boolean(conference.venue_photo?.trim()) && (
+                  <div className="relative overflow-hidden rounded-3xl border border-slate-200 shadow-md aspect-[16/10] group">
+                    <img
+                      src={conference.venue_photo}
+                      alt={conference.venue || 'Congress Venue Photo'}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none" />
+                    <div className="absolute bottom-4 left-5 right-5 text-white">
+                      <div className="text-[10px] font-bold uppercase tracking-wider bg-teal-500 text-slate-950 px-2.5 py-0.5 rounded-full inline-block font-semibold">
+                        Venue Exterior & Grounds
+                      </div>
+                      <div className="text-sm font-bold text-white mt-1 drop-shadow-xs font-display">
+                        {conference.venue || [conference.city, conference.country].filter(Boolean).join(', ')}
+                      </div>
+                    </div>
+                  </div>
                 )}
-
-                {/* Amenities / Key Badges */}
-                <div className="pt-2 border-t border-slate-100">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3">
-                    Facility Highlights
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5 text-xs text-slate-700">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
-                      <span>Auditorium Plenaries</span>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
-                      <span>Breakout Session Halls</span>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
-                      <span>High-Speed WiFi</span>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
-                      <span>Transit Connected</span>
-                    </div>
-                  </div>
-                </div>
               </div>
 
-              {/* Venue Photo / Exterior Image (only displayed if specifically uploaded for this conference) */}
-              {Boolean(conference.venue_photo?.trim()) && (
-                <div className="relative overflow-hidden rounded-3xl border border-slate-200 shadow-md aspect-[16/10] group">
-                  <img
-                    src={conference.venue_photo}
-                    alt={conference.venue || 'Congress Venue Photo'}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none" />
-                  <div className="absolute bottom-4 left-5 right-5 text-white">
-                    <div className="text-[10px] font-bold uppercase tracking-wider bg-teal-500 text-slate-950 px-2.5 py-0.5 rounded-full inline-block font-semibold">
-                      Venue Exterior & Grounds
-                    </div>
-                    <div className="text-sm font-bold text-white mt-1 drop-shadow-xs font-display">
-                      {conference.venue || [conference.city, conference.country].filter(Boolean).join(', ')}
-                    </div>
+              {/* Right Column: Google Maps Interactive Embed */}
+              <div className="lg:col-span-7 space-y-4">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-3 sm:p-4 shadow-xs overflow-hidden">
+                  <div className="relative w-full h-[450px] sm:h-[500px] lg:h-[560px] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
+                    <iframe
+                      title="Conference Venue Location Map"
+                      width="100%"
+                      height="100%"
+                      style={{ border: 0 }}
+                      loading="lazy"
+                      allowFullScreen
+                      referrerPolicy="no-referrer-when-downgrade"
+                      src={`https://maps.google.com/maps?q=${encodeURIComponent(`${conference.venue || ''} ${conference.venue_address || conference.city || ''} ${conference.country || ''}`)}&t=&z=14&ie=UTF8&iwloc=&output=embed`}
+                    />
                   </div>
-                </div>
-              )}
-            </div>
-
-            {/* Right Column: Google Maps Interactive Embed */}
-            <div className="lg:col-span-7 space-y-4">
-              <div className="bg-white rounded-3xl border border-slate-200/90 p-3 sm:p-4 shadow-xs overflow-hidden">
-                <div className="relative w-full h-[450px] sm:h-[500px] lg:h-[560px] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
-                  <iframe
-                    title="Conference Venue Location Map"
-                    width="100%"
-                    height="100%"
-                    style={{ border: 0 }}
-                    loading="lazy"
-                    allowFullScreen
-                    referrerPolicy="no-referrer-when-downgrade"
-                    src={`https://maps.google.com/maps?q=${encodeURIComponent(`${conference.venue || ''} ${conference.venue_address || conference.city || ''} ${conference.country || ''}`)}&t=&z=14&ie=UTF8&iwloc=&output=embed`}
-                  />
-                </div>
-                <div className="flex items-center justify-between px-3 py-2 text-xs text-slate-500">
-                  <span className="flex items-center space-x-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-teal-600" />
-                    <span>Interactive Map • {conference.city}, {conference.country}</span>
-                  </span>
-                  <a
-                    href={conference.venue_maps_url || `https://maps.google.com/?q=${encodeURIComponent(`${conference.venue || ''} ${conference.venue_address || conference.city || ''}`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-teal-700 hover:text-teal-900 font-bold flex items-center space-x-1 transition-colors"
-                  >
-                    <span>View Larger Map</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
+                  <div className="flex items-center justify-between px-3 py-2 text-xs text-slate-500">
+                    <span className="flex items-center space-x-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-teal-600" />
+                      <span>Interactive Map • {conference.city}, {conference.country}</span>
+                    </span>
+                    <a
+                      href={conference.venue_maps_url || `https://maps.google.com/?q=${encodeURIComponent(`${conference.venue || ''} ${conference.venue_address || conference.city || ''}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-teal-700 hover:text-teal-900 font-bold flex items-center space-x-1 transition-colors"
+                    >
+                      <span>View Larger Map</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
       )}
 
       {/* 10. REGISTRATION PRICING SECTION */}
@@ -1328,11 +1323,10 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                   key={curr}
                   type="button"
                   onClick={() => setSelectedCurrency(curr)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center space-x-1.5 ${
-                    isActive
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center space-x-1.5 ${isActive
                       ? 'bg-[#0A2540] text-white shadow-sm ring-2 ring-teal-500/30'
                       : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-                  }`}
+                    }`}
                 >
                   <span>{curr}</span>
                   <span className={isActive ? 'text-teal-300' : 'text-slate-400'}>({sym})</span>
@@ -1441,7 +1435,7 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
               <div className="relative overflow-hidden group">
                 <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-[#F8FAFC] to-transparent z-10 pointer-events-none" />
                 <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-[#F8FAFC] to-transparent z-10 pointer-events-none" />
-                
+
                 <div
                   className="overflow-x-auto scrollbar-none touch-pan-x flex"
                   tabIndex={0}
@@ -1456,12 +1450,12 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                         const card = (
                           <div
                             key={`sponsor-${s.id}-${idx}`}
-                            className="bg-white px-5 py-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-center hover:shadow-sm hover:border-slate-300 transition-all w-[140px] h-[64px] shrink-0"
+                            className="bg-white rounded-xl border border-slate-200 shadow-2xs flex items-center justify-center overflow-hidden hover:shadow-sm hover:border-slate-300 transition-all w-[140px] h-[64px] shrink-0"
                           >
                             <img
                               src={s.logo_url}
                               alt={s.name || s.company_name}
-                              className="max-w-full max-h-full object-contain transition-transform duration-300 hover:scale-105"
+                              className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
                               loading="lazy"
                             />
                           </div>
@@ -1489,7 +1483,7 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
               <div className="relative overflow-hidden group">
                 <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-[#F8FAFC] to-transparent z-10 pointer-events-none" />
                 <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-[#F8FAFC] to-transparent z-10 pointer-events-none" />
-                
+
                 <div
                   className="overflow-x-auto scrollbar-none touch-pan-x flex"
                   tabIndex={0}
@@ -1504,12 +1498,12 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                         const card = (
                           <div
                             key={`media-${m.id}-${idx}`}
-                            className="bg-white px-5 py-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-center hover:shadow-sm hover:border-slate-300 transition-all w-[140px] h-[64px] shrink-0"
+                            className="bg-white rounded-xl border border-slate-200 shadow-2xs flex items-center justify-center overflow-hidden hover:shadow-sm hover:border-slate-300 transition-all w-[140px] h-[64px] shrink-0"
                           >
                             <img
                               src={m.logo_url}
                               alt={m.name}
-                              className="max-w-full max-h-full object-contain transition-transform duration-300 hover:scale-105"
+                              className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
                               loading="lazy"
                             />
                           </div>

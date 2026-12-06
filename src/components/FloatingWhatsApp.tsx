@@ -87,7 +87,7 @@ export const FloatingWhatsApp: React.FC<FloatingWhatsAppProps> = ({
 
   return (
     <div
-      className="fixed bottom-6 right-6 z-40 sm:bottom-7 sm:right-7 flex items-center select-none"
+      className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex items-center select-none"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
@@ -127,7 +127,7 @@ export const FloatingWhatsApp: React.FC<FloatingWhatsAppProps> = ({
         onClick={handleClick}
         aria-label="Chat with SCINS MEDIA on WhatsApp"
         aria-describedby="whatsapp-tooltip"
-        className="group relative flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#25D366] text-white shadow-lg shadow-emerald-950/25 hover:shadow-2xl hover:shadow-[#25D366]/40 hover:bg-[#20bd5a] active:scale-95 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-[#25D366]/40"
+        className="group relative flex items-center justify-center w-14 h-14 rounded-full bg-[#25D366] text-white shadow-lg shadow-emerald-950/25 hover:shadow-2xl hover:shadow-[#25D366]/40 hover:bg-[#20bd5a] active:scale-95 transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-[#25D366]/40"
       >
         {/* Subtle Ambient Pulse Wave */}
         <span

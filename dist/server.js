@@ -5626,11 +5626,14 @@ async function startServer() {
     contentSecurityPolicy: {
       directives: {
         "default-src": ["'self'"],
-        "script-src": ["'self'", "'unsafe-inline'"],
-        "style-src": ["'self'", "'unsafe-inline'"],
+        "script-src": ["'self'", "'unsafe-inline'", "https://*.tawk.to", "https://cdn.jsdelivr.net"],
+        "style-src": ["'self'", "'unsafe-inline'", "https://*.tawk.to", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net"],
         "img-src": ["'self'", "data:", "https:"],
         "font-src": ["'self'", "https:", "data:"],
-        "connect-src": ["'self'", "https:"],
+        "connect-src": ["'self'", "https:", "wss://*.tawk.to"],
+        "frame-src": ["'self'", "https://*.tawk.to"],
+        "media-src": ["'self'", "https://*.tawk.to", "data:"],
+        "form-action": ["'self'", "https://*.tawk.to"],
         "frame-ancestors": ["'none'"],
         "upgrade-insecure-requests": []
       }
