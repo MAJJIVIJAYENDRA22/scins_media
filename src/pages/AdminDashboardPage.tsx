@@ -32,7 +32,8 @@ import {
   FileText,
   Database,
   FileDown,
-  Scale
+  Scale,
+  Megaphone
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -86,6 +87,7 @@ import { BrochureEnquiryManager } from '../components/admin/BrochureEnquiryManag
 import { DatabaseManager } from '../components/admin/DatabaseManager';
 import { AbstractManager } from '../components/admin/AbstractManager';
 import { TermsManager } from '../components/admin/TermsManager';
+import { PopupManager } from '../components/admin/PopupManager';
 import { AdminLoginPage } from './AdminLoginPage';
 
 interface AdminDashboardPageProps {
@@ -174,6 +176,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     | 'brochure-enquiries'
     | 'subscribers'
     | 'database'
+    | 'popups'
     | 'terms'
     | 'settings'
   >('overview');
@@ -535,6 +538,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             { id: 'sponsors', label: `Sponsors & Partners (${sponsors.length})`, icon: Building },
             { id: 'contacts', label: `Contact Submissions (${contactSubmissions.length})`, icon: Mail },
             { id: 'subscribers', label: `Newsletter Subscribers (${subscribers.length})`, icon: Send },
+            { id: 'popups', label: 'Announcement Popups', icon: Megaphone },
             { id: 'terms', label: 'Terms & Conditions', icon: Scale },
             { id: 'settings', label: 'Security & Auth', icon: Settings }
           ].map(item => {
@@ -1068,6 +1072,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 </button>
               </div>
             </div>
+          )}
+
+          {/* TAB: WEBSITE ANNOUNCEMENT POPUPS */}
+          {activeTab === 'popups' && (
+            <PopupManager />
           )}
 
           {/* TAB: TERMS & CONDITIONS MANAGEMENT */}

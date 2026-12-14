@@ -20,6 +20,7 @@ import { RegistrationModal } from './components/RegistrationModal';
 import { ContactUsModal } from './components/ContactUsModal';
 import { PublicContextMenu } from './components/PublicContextMenu';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
+import { AnnouncementPopup } from './components/AnnouncementPopup';
 
 import {
   INITIAL_CONFERENCES,
@@ -623,6 +624,9 @@ export default function App() {
 
       {/* Floating WhatsApp Contact Button (Across all public pages; hidden on admin/login) */}
       {!isAdmin && <FloatingWhatsApp />}
+
+      {/* Website Announcement Popup System (Targeted per page & session-aware) */}
+      {!isAdmin && <AnnouncementPopup currentPath={currentPath} onNavigate={navigateTo} />}
     </div>
   );
 }

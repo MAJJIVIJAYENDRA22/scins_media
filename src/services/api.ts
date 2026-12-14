@@ -25,7 +25,8 @@ import {
   MediaAsset,
   BrochureEnquiry,
   TermsSection,
-  TermsContent
+  TermsContent,
+  AnnouncementPopup
 } from '../types';
 
 const API_BASE = '/api/v1';
@@ -686,6 +687,35 @@ export const api = {
     fetchJson<TermsContent>(`${API_BASE}/terms`, {
       method: 'PUT',
       body: JSON.stringify(data)
+    }),
+
+  // Announcement Popups
+  getActivePopups: (path: string) =>
+    fetchJson<AnnouncementPopup[]>(`${API_BASE}/popups/active?path=${encodeURIComponent(path)}&_t=${Date.now()}`, {
+      cache: 'no-store'
+    }),
+  getPopups: () =>
+    fetchJson<AnnouncementPopup[]>(`${API_BASE}/popups?_t=${Date.now()}`, {
+      cache: 'no-store'
+    }),
+  createPopup: (data: Partial<AnnouncementPopup>) =>
+    fetchJson<AnnouncementPopup>(`${API_BASE}/popups`, {
+      method: 'POST',
+      body: JSON.stringify(data)
+    }),
+  updatePopup: (id: number, data: Partial<AnnouncementPopup>) =>
+    fetchJson<AnnouncementPopup>(`${API_BASE}/popups/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  togglePopup: (id: number, enabled: boolean) =>
+    fetchJson<AnnouncementPopup>(`${API_BASE}/popups/${id}/toggle`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled })
+    }),
+  deletePopup: (id: number) =>
+    fetchJson<AnnouncementPopup>(`${API_BASE}/popups/${id}`, {
+      method: 'DELETE'
     }),
 
   // Auth

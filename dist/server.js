@@ -2962,6 +2962,83 @@ function getCategoryTierPrice(cat, tier, currency) {
   return stdPrice;
 }
 
+// src/utils/popupPages.ts
+var POPUP_PAGE_OPTIONS = [
+  { key: "home", label: "Home", description: "Main landing page (/)" },
+  { key: "conferences", label: "Conferences", description: "Conferences directory (/conferences)" },
+  { key: "conference_details", label: "Conference Pages", description: "Individual conference portals (/conferences/:slug)" },
+  { key: "registration", label: "Conference Registration", description: "Registration & pass selection (/register)" },
+  { key: "abstract_submission", label: "Abstract Submission", description: "Abstract submission portal (/abstract)" },
+  { key: "brochure", label: "Brochure Download", description: "Brochure download page (/brochure)" },
+  { key: "about", label: "About Us", description: "About page (/about)" },
+  { key: "contact", label: "Contact Us", description: "Contact page (/contact)" },
+  { key: "terms", label: "Terms & Conditions", description: "Terms & Conditions page (/terms)" }
+];
+var VALID_POPUP_PAGE_KEYS = new Set(
+  POPUP_PAGE_OPTIONS.map((option) => option.key)
+);
+function resolvePopupPageKey(rawPath) {
+  if (!rawPath || typeof rawPath !== "string") return "home";
+  const withoutHash = rawPath.split("#")[0];
+  const withoutQuery = withoutHash.split("?")[0].trim().toLowerCase();
+  const normalized = withoutQuery.length > 1 && withoutQuery.endsWith("/") ? withoutQuery.slice(0, -1) : withoutQuery || "/";
+  if (normalized === "/admin" || normalized.startsWith("/admin/") || normalized === "/login" || normalized === "/admin-login" || normalized.startsWith("/checkout/")) {
+    return null;
+  }
+  if (normalized === "/" || normalized === "") return "home";
+  if (normalized === "/conferences") return "conferences";
+  if (normalized === "/about") return "about";
+  if (normalized === "/contact") return "contact";
+  if (normalized === "/terms" || normalized === "/terms-and-conditions") return "terms";
+  if (normalized === "/register" || normalized === "/registration" || normalized.startsWith("/register/")) {
+    return "registration";
+  }
+  if (normalized === "/abstract" || normalized === "/submit-abstract" || normalized.startsWith("/abstract/") || normalized.startsWith("/submit-abstract/")) {
+    return "abstract_submission";
+  }
+  if (normalized === "/brochure" || normalized === "/download-brochure" || normalized.startsWith("/brochure/") || normalized.startsWith("/download-brochure/")) {
+    return "brochure";
+  }
+  if (normalized.startsWith("/conferences/")) {
+    const parts = normalized.replace("/conferences/", "").split("/").filter(Boolean);
+    const action = parts[1];
+    if (action === "register") return "registration";
+    if (action === "abstract" || action === "submit-abstract") return "abstract_submission";
+    if (action === "brochure" || action === "download-brochure") return "brochure";
+    return "conference_details";
+  }
+  return null;
+}
+function getLocalIsoDate(date = /* @__PURE__ */ new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+function getPopupScheduleStatus(popup, now = /* @__PURE__ */ new Date()) {
+  if (!popup.enabled) return "disabled";
+  const today = getLocalIsoDate(now);
+  const start = (popup.start_date || "").trim().slice(0, 10);
+  const expiry = (popup.expiry_date || "").trim().slice(0, 10);
+  if (start && today < start) return "scheduled";
+  if (expiry && today > expiry) return "expired";
+  return "active";
+}
+function isPopupActiveNow(popup, now = /* @__PURE__ */ new Date()) {
+  return getPopupScheduleStatus(popup, now) === "active";
+}
+function isSafePopupUrl(url) {
+  if (!url || !url.trim()) return false;
+  const trimmed = url.trim();
+  if (trimmed.startsWith("/")) return !trimmed.startsWith("//");
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 // server.ts
 var candidateEnvPaths = [
   import_path.default.resolve(process.cwd(), ".env"),
@@ -3351,6 +3428,28 @@ function saveLocalProposals(items) {
     console.warn("[Local Proposals Save] Notice:", e);
   }
 }
+var LOCAL_POPUPS_FILE = import_path.default.join(process.cwd(), "database", "local_popups.json");
+function loadLocalPopups() {
+  try {
+    if (import_fs.default.existsSync(LOCAL_POPUPS_FILE)) {
+      const content = import_fs.default.readFileSync(LOCAL_POPUPS_FILE, "utf8");
+      const parsed = JSON.parse(content);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {
+    console.warn("[Local Popups Storage] Notice:", e);
+  }
+  return [];
+}
+function saveLocalPopups(items) {
+  try {
+    const dir = import_path.default.dirname(LOCAL_POPUPS_FILE);
+    if (!import_fs.default.existsSync(dir)) import_fs.default.mkdirSync(dir, { recursive: true });
+    import_fs.default.writeFileSync(LOCAL_POPUPS_FILE, JSON.stringify(items, null, 2), "utf8");
+  } catch (e) {
+    console.warn("[Local Popups Save] Notice:", e);
+  }
+}
 var DatabaseStore = class {
   constructor() {
     this.conferences = loadLocalConferences();
@@ -3378,6 +3477,7 @@ var DatabaseStore = class {
     this.auditLogs = [...AUDIT_LOGS];
     this.currentUser = { ...INITIAL_ADMIN_USER };
     this.terms = loadLocalTerms();
+    this.popups = loadLocalPopups();
     this.conferences.forEach((c) => {
       const confCats = this.categories.filter((cat) => cat.conference_id === c.id);
       if (confCats.length > 0) {
@@ -4548,6 +4648,21 @@ async function ensureDatabaseSchema(poolOrConn) {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       INDEX idx_terms_order (display_order)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    `CREATE TABLE IF NOT EXISTS announcement_popups (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      heading VARCHAR(255) NOT NULL,
+      content TEXT NOT NULL,
+      link_text VARCHAR(255) DEFAULT '',
+      link_url VARCHAR(500) DEFAULT '',
+      pages JSON NOT NULL,
+      enabled BOOLEAN DEFAULT TRUE,
+      start_date DATE NULL,
+      expiry_date DATE NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_popups_enabled (enabled),
+      INDEX idx_popups_dates (start_date, expiry_date)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
   ];
   for (const q of tableDefinitions) {
@@ -5057,6 +5172,27 @@ async function loadDatabaseFromMysql() {
         }
       } catch (err) {
         console.warn("[MySQL Hydration] contact_enquiries table notice:", err.message);
+      }
+      try {
+        const [popupRows] = await mysqlPool.query("SELECT * FROM announcement_popups ORDER BY id DESC");
+        if (Array.isArray(popupRows)) {
+          db.popups = popupRows.map((p) => ({
+            id: Number(p.id),
+            heading: p.heading || "",
+            content: p.content || "",
+            link_text: p.link_text || "",
+            link_url: p.link_url || "",
+            pages: parseJsonSafe(p.pages, []).filter((k) => VALID_POPUP_PAGE_KEYS.has(k)),
+            enabled: Boolean(p.enabled),
+            start_date: formatDateStr(p.start_date) || void 0,
+            expiry_date: formatDateStr(p.expiry_date) || void 0,
+            created_at: p.created_at ? new Date(p.created_at).toISOString() : (/* @__PURE__ */ new Date()).toISOString(),
+            updated_at: p.updated_at ? new Date(p.updated_at).toISOString() : void 0
+          }));
+          saveLocalPopups(db.popups);
+        }
+      } catch (err) {
+        console.warn("[MySQL Hydration] announcement_popups table notice:", err.message);
       }
       await syncMediaAssetsBidirectional();
       console.log(`[MySQL Hydration] Successfully hydrated ${db.conferences.length} conferences and all associated entities from MySQL database.`);
@@ -5698,7 +5834,8 @@ async function startServer() {
       payments: db.payments.length,
       publications: db.publications.length,
       contact_enquiries: db.contactEnquiries.length,
-      subscribers: db.subscribers.length
+      subscribers: db.subscribers.length,
+      announcement_popups: db.popups.length
     };
     if (mysqlPool) {
       try {
@@ -10789,6 +10926,233 @@ async function startServer() {
   app.post("/api/v1/terms", authenticateAdmin, (req, res, next) => {
     req.method = "PUT";
     app._router.handle(req, res, next);
+  });
+  const normalizePopupPayload = (body) => {
+    const heading = String(body?.heading || "").trim();
+    const content = String(body?.content || "").trim();
+    const link_text = String(body?.link_text || "").trim();
+    const link_url = String(body?.link_url || "").trim();
+    const enabled = body?.enabled === void 0 ? true : Boolean(body.enabled);
+    const start_date = formatDateStr(body?.start_date) || "";
+    const expiry_date = formatDateStr(body?.expiry_date) || "";
+    const rawPages = Array.isArray(body?.pages) ? body.pages : [];
+    const pages = Array.from(
+      new Set(
+        rawPages.map((p) => String(p || "").trim()).filter((p) => VALID_POPUP_PAGE_KEYS.has(p))
+      )
+    );
+    if (!heading) return { error: "Popup heading is required." };
+    if (!content) return { error: "Popup main content is required." };
+    if (pages.length === 0) return { error: "Select at least one page destination." };
+    if (link_url && !isSafePopupUrl(link_url)) {
+      return { error: "Hyperlink URL must start with https://, http://, or /." };
+    }
+    if (link_text && !link_url) {
+      return { error: "Please provide a Hyperlink URL when Hyperlink Text is entered." };
+    }
+    if (start_date && expiry_date && expiry_date < start_date) {
+      return { error: "Expiry date cannot be earlier than start date." };
+    }
+    return {
+      data: {
+        heading,
+        content,
+        link_text: link_text || (link_url ? "Learn More" : ""),
+        link_url,
+        pages,
+        enabled,
+        start_date: start_date || void 0,
+        expiry_date: expiry_date || void 0
+      }
+    };
+  };
+  app.get("/api/v1/popups/active", async (req, res) => {
+    try {
+      const requestedPage = req.query.page ? String(req.query.page).trim() : null;
+      const requestedPath = req.query.path ? String(req.query.path) : "/";
+      const pageKey = requestedPage && VALID_POPUP_PAGE_KEYS.has(requestedPage) ? requestedPage : resolvePopupPageKey(requestedPath);
+      if (!pageKey) {
+        return res.json({ success: true, data: [] });
+      }
+      const now = /* @__PURE__ */ new Date();
+      const active = [...db.popups].filter((p) => Array.isArray(p.pages) && p.pages.includes(pageKey) && isPopupActiveNow(p, now)).sort((a, b) => Number(b.id) - Number(a.id));
+      return res.json({ success: true, data: active });
+    } catch (err) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  });
+  app.get("/api/v1/popups", authenticateAdmin, async (_req, res) => {
+    try {
+      const sorted = [...db.popups].sort((a, b) => Number(b.id) - Number(a.id));
+      return res.json({ success: true, data: sorted });
+    } catch (err) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  });
+  app.post("/api/v1/popups", authenticateAdmin, async (req, res) => {
+    try {
+      const parsed = normalizePopupPayload(req.body);
+      if (parsed.error || !parsed.data) {
+        return res.status(400).json({ success: false, message: parsed.error });
+      }
+      const payload = parsed.data;
+      const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+      let nextId = Math.max(...db.popups.map((p) => Number(p.id) || 0), 0) + 1;
+      if (mysqlPool) {
+        try {
+          await ensureDatabaseSchema(mysqlPool);
+          const [result] = await mysqlPool.query(
+            `INSERT INTO announcement_popups (heading, content, link_text, link_url, pages, enabled, start_date, expiry_date)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              payload.heading,
+              payload.content,
+              payload.link_text,
+              payload.link_url,
+              JSON.stringify(payload.pages),
+              payload.enabled ? 1 : 0,
+              formatDateSql(payload.start_date, null),
+              formatDateSql(payload.expiry_date, null)
+            ]
+          );
+          if (result?.insertId) {
+            nextId = Number(result.insertId);
+          }
+        } catch (dbErr) {
+          console.warn("[MySQL Popup Create Error]:", dbErr.message);
+        }
+      }
+      const created = {
+        id: nextId,
+        ...payload,
+        created_at: nowIso,
+        updated_at: nowIso
+      };
+      db.popups.unshift(created);
+      saveLocalPopups(db.popups);
+      db.addAuditLog("CREATE_POPUP", "AnnouncementPopup", String(created.id), `Created announcement popup "${created.heading}"`);
+      return res.status(201).json({
+        success: true,
+        message: "Announcement popup created successfully.",
+        data: created
+      });
+    } catch (err) {
+      return res.status(500).json({ success: false, message: `Failed to create popup: ${err.message}` });
+    }
+  });
+  app.put("/api/v1/popups/:id", authenticateAdmin, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const idx = db.popups.findIndex((p) => Number(p.id) === id);
+      if (idx === -1) {
+        return res.status(404).json({ success: false, message: "Announcement popup not found." });
+      }
+      const parsed = normalizePopupPayload(req.body);
+      if (parsed.error || !parsed.data) {
+        return res.status(400).json({ success: false, message: parsed.error });
+      }
+      const payload = parsed.data;
+      const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+      if (mysqlPool) {
+        try {
+          await ensureDatabaseSchema(mysqlPool);
+          await mysqlPool.query(
+            `UPDATE announcement_popups
+             SET heading = ?, content = ?, link_text = ?, link_url = ?, pages = ?, enabled = ?, start_date = ?, expiry_date = ?
+             WHERE id = ?`,
+            [
+              payload.heading,
+              payload.content,
+              payload.link_text,
+              payload.link_url,
+              JSON.stringify(payload.pages),
+              payload.enabled ? 1 : 0,
+              formatDateSql(payload.start_date, null),
+              formatDateSql(payload.expiry_date, null),
+              id
+            ]
+          );
+        } catch (dbErr) {
+          console.warn("[MySQL Popup Update Error]:", dbErr.message);
+        }
+      }
+      const updated = {
+        ...db.popups[idx],
+        ...payload,
+        id,
+        updated_at: nowIso
+      };
+      db.popups[idx] = updated;
+      saveLocalPopups(db.popups);
+      db.addAuditLog("UPDATE_POPUP", "AnnouncementPopup", String(id), `Updated announcement popup "${updated.heading}"`);
+      return res.json({
+        success: true,
+        message: "Announcement popup updated successfully.",
+        data: updated
+      });
+    } catch (err) {
+      return res.status(500).json({ success: false, message: `Failed to update popup: ${err.message}` });
+    }
+  });
+  app.patch("/api/v1/popups/:id/toggle", authenticateAdmin, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const idx = db.popups.findIndex((p) => Number(p.id) === id);
+      if (idx === -1) {
+        return res.status(404).json({ success: false, message: "Announcement popup not found." });
+      }
+      const nextEnabled = req.body?.enabled !== void 0 ? Boolean(req.body.enabled) : !db.popups[idx].enabled;
+      const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+      if (mysqlPool) {
+        try {
+          await ensureDatabaseSchema(mysqlPool);
+          await mysqlPool.query("UPDATE announcement_popups SET enabled = ? WHERE id = ?", [nextEnabled ? 1 : 0, id]);
+        } catch (dbErr) {
+          console.warn("[MySQL Popup Toggle Error]:", dbErr.message);
+        }
+      }
+      db.popups[idx] = {
+        ...db.popups[idx],
+        enabled: nextEnabled,
+        updated_at: nowIso
+      };
+      saveLocalPopups(db.popups);
+      db.addAuditLog("TOGGLE_POPUP", "AnnouncementPopup", String(id), `${nextEnabled ? "Enabled" : "Disabled"} announcement popup "${db.popups[idx].heading}"`);
+      return res.json({
+        success: true,
+        message: `Announcement popup ${nextEnabled ? "enabled" : "disabled"}.`,
+        data: db.popups[idx]
+      });
+    } catch (err) {
+      return res.status(500).json({ success: false, message: `Failed to toggle popup: ${err.message}` });
+    }
+  });
+  app.delete("/api/v1/popups/:id", authenticateAdmin, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const idx = db.popups.findIndex((p) => Number(p.id) === id);
+      if (idx === -1) {
+        return res.status(404).json({ success: false, message: "Announcement popup not found." });
+      }
+      const [removed] = db.popups.splice(idx, 1);
+      if (mysqlPool) {
+        try {
+          await ensureDatabaseSchema(mysqlPool);
+          await mysqlPool.query("DELETE FROM announcement_popups WHERE id = ?", [id]);
+        } catch (dbErr) {
+          console.warn("[MySQL Popup Delete Error]:", dbErr.message);
+        }
+      }
+      saveLocalPopups(db.popups);
+      db.addAuditLog("DELETE_POPUP", "AnnouncementPopup", String(id), `Deleted announcement popup "${removed.heading}"`);
+      return res.json({
+        success: true,
+        message: "Announcement popup deleted.",
+        data: removed
+      });
+    } catch (err) {
+      return res.status(500).json({ success: false, message: `Failed to delete popup: ${err.message}` });
+    }
   });
   app.get("/api/v1/contact", authenticateAdmin, (req, res) => {
     const { status, search } = req.query;

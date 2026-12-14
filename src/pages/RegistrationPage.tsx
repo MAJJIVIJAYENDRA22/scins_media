@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   CreditCard,
   ShieldCheck,
@@ -24,7 +24,7 @@ import { Conference, RegistrationCategory } from '../types';
 import { INITIAL_CONFERENCES, REGISTRATION_CATEGORIES } from '../data/initialData';
 import { api } from '../services/api';
 import { StripePaymentSection } from '../components/StripePaymentSection';
-import { isConferenceCompleted, formatDisplayDate, formatDateRange } from '../utils/dateUtils';
+import { isConferenceCompleted, sortConferencesDynamically, formatDisplayDate, formatDateRange } from '../utils/dateUtils';
 import { getTierSchedules, getCategoryTierPrice, CURRENCY_SYMBOLS, getCurrencySymbol, getAvailableCurrenciesForConference } from '../utils/pricingTiers';
 
 interface RegistrationPageProps {
@@ -77,6 +77,10 @@ export const checkRegistrationAvailability = (conf?: Conference): { available: b
   return { available: true };
 };
 
+export const isEligibleRegistrationConference = (conf?: Conference): conf is Conference => {
+  return Boolean(conf && conf.id && checkRegistrationAvailability(conf).available);
+};
+
 export const RegistrationPage: React.FC<RegistrationPageProps> = ({
   initialConferenceSlug,
   initialCategoryId,
@@ -88,12 +92,13 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
   onClose
 }) => {
   const [conferences, setConferences] = useState<Conference[]>(() => {
-    if (conference) {
-      return [conference, ...INITIAL_CONFERENCES.filter(c => c.id !== conference.id && c.slug !== conference.slug)];
+    if (conference && isEligibleRegistrationConference(conference)) {
+      return [conference];
     }
-    return [...INITIAL_CONFERENCES];
+    return [];
   });
   const [isLoadingConferences, setIsLoadingConferences] = useState<boolean>(true);
+  const fetchSeqRef = useRef<number>(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [dynamicCategories, setDynamicCategories] = useState<RegistrationCategory[] | null>(null);
@@ -122,22 +127,10 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
   const isLocked = Boolean(lockConference || conference || initialConferenceSlug || routeSlug);
 
   const [selectedConferenceId, setSelectedConferenceId] = useState<number>(() => {
-    if (conference?.id) return conference.id;
-    const targetSlug = initialConferenceSlug || (typeof window !== 'undefined' ? (
-      window.location.pathname.startsWith('/conferences/')
-        ? window.location.pathname.replace('/conferences/', '').split('/')[0]?.split('?')[0]?.split('#')[0]
-        : window.location.pathname.startsWith('/register/')
-          ? window.location.pathname.replace('/register/', '').split('/')[0]?.split('?')[0]?.split('#')[0]
-          : undefined
-    ) : undefined);
-
-    if (targetSlug) {
-      const found = (conference && (conference.slug === targetSlug || String(conference.id) === targetSlug))
-        ? conference
-        : INITIAL_CONFERENCES.find(c => c.slug === targetSlug || String(c.id) === targetSlug);
-      if (found) return found.id;
+    if (conference && isEligibleRegistrationConference(conference)) {
+      return conference.id;
     }
-    return conference?.id || 1;
+    return 0;
   });
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
@@ -243,93 +236,106 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
     meal_preference: 'Standard'
   });
 
-  // Load live conferences dynamically from database/API
-  const loadConferencesData = () => {
+  // Load live eligible upcoming conferences dynamically from database/API
+  const loadConferencesData = async () => {
+    const seq = ++fetchSeqRef.current;
     setIsLoadingConferences(true);
     setLoadError(null);
-    api.getConferences()
-      .then(res => {
-        if (res && res.length > 0) {
-          setConferences(res);
-          const targetSlug = routeSlug;
-          if (targetSlug) {
-            const found = res.find(c => c.slug === targetSlug || String(c.id) === targetSlug);
-            if (found) {
-              setSelectedConferenceId(found.id);
-              return;
-            } else {
-              // Try fetching directly by slug from database
-              api.getConferenceBySlug(targetSlug)
-                .then(conf => {
-                  if (conf && conf.id) {
-                    setConferences(prev => {
-                      if (prev.some(c => c.id === conf.id)) return prev;
-                      return [conf, ...prev];
-                    });
-                    setSelectedConferenceId(conf.id);
-                  }
-                })
-                .catch(() => { });
-            }
-          }
-          // Preserve valid selection, or pick first open conference
-          setSelectedConferenceId(prev => {
-            const exists = res.some(c => c.id === prev);
-            if (exists) return prev;
-            const firstOpen = res.find(c => checkRegistrationAvailability(c).available);
-            return firstOpen ? firstOpen.id : res[0].id;
-          });
-        } else {
-          setConferences([...INITIAL_CONFERENCES]);
+
+    try {
+      const res = await api.getConferences();
+      if (seq !== fetchSeqRef.current) return;
+
+      const rawList = Array.isArray(res) ? res : [];
+      let eligible = sortConferencesDynamically(rawList.filter(isEligibleRegistrationConference));
+
+      if (conference && isEligibleRegistrationConference(conference) && !eligible.some(c => c.id === conference.id)) {
+        eligible = sortConferencesDynamically([conference, ...eligible]);
+      }
+
+      const targetSlug = routeSlug;
+      if (targetSlug) {
+        const found = eligible.find(c => c.slug === targetSlug || String(c.id) === targetSlug);
+        if (found) {
+          setConferences(eligible);
+          setSelectedConferenceId(found.id);
+          return;
         }
-      })
-      .catch(err => {
-        console.warn('API error loading conferences:', err);
-        setLoadError('Unable to load live conferences from the database. Displaying cached records.');
-        setConferences([...INITIAL_CONFERENCES]);
-      })
-      .finally(() => {
-        setIsLoadingConferences(false);
+
+        const rawMatch = rawList.find(c => c.slug === targetSlug || String(c.id) === targetSlug);
+        if (!rawMatch) {
+          try {
+            const conf = await api.getConferenceBySlug(targetSlug);
+            if (seq !== fetchSeqRef.current) return;
+            if (conf && isEligibleRegistrationConference(conf)) {
+              const nextEligible = sortConferencesDynamically([
+                conf,
+                ...eligible.filter(c => c.id !== conf.id)
+              ]);
+              setConferences(nextEligible);
+              setSelectedConferenceId(conf.id);
+              return;
+            }
+          } catch {
+            // Fall through when locked slug lookup fails or is unavailable
+          }
+        }
+
+        if (isLocked) {
+          setConferences(eligible);
+          setSelectedConferenceId(0);
+          return;
+        }
+      }
+
+      if (rawList.length === 0) {
+        eligible = sortConferencesDynamically(INITIAL_CONFERENCES.filter(isEligibleRegistrationConference));
+        if (conference && isEligibleRegistrationConference(conference) && !eligible.some(c => c.id === conference.id)) {
+          eligible = sortConferencesDynamically([conference, ...eligible]);
+        }
+      }
+
+      setConferences(eligible);
+      setSelectedConferenceId(prev => {
+        if (prev && eligible.some(c => c.id === prev)) return prev;
+        return eligible[0]?.id || 0;
       });
+    } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
+      console.warn('API error loading conferences:', err);
+      setLoadError('Unable to load live conferences from the database. Displaying cached records.');
+      let fallbackEligible = sortConferencesDynamically(INITIAL_CONFERENCES.filter(isEligibleRegistrationConference));
+      if (conference && isEligibleRegistrationConference(conference) && !fallbackEligible.some(c => c.id === conference.id)) {
+        fallbackEligible = sortConferencesDynamically([conference, ...fallbackEligible]);
+      }
+      setConferences(fallbackEligible);
+      setSelectedConferenceId(prev => {
+        if (prev && fallbackEligible.some(c => c.id === prev)) return prev;
+        return fallbackEligible[0]?.id || 0;
+      });
+    } finally {
+      if (seq === fetchSeqRef.current) {
+        setIsLoadingConferences(false);
+      }
+    }
   };
 
   useEffect(() => {
     loadConferencesData();
   }, [routeSlug]);
 
-  // Synchronize when routeSlug changes to ensure conference is loaded from database
-  useEffect(() => {
-    if (routeSlug) {
-      const found = conferences.find(c => c.slug === routeSlug || String(c.id) === routeSlug);
-      if (found) {
-        setSelectedConferenceId(found.id);
-      } else {
-        api.getConferenceBySlug(routeSlug)
-          .then(res => {
-            if (res && res.id) {
-              setConferences(prev => {
-                if (prev.some(c => c.id === res.id)) return prev;
-                return [res, ...prev];
-              });
-              setSelectedConferenceId(res.id);
-            }
-          })
-          .catch(() => { });
-      }
-    }
-  }, [routeSlug]);
-
   // Synchronize when conference prop updates
   useEffect(() => {
-    if (conference) {
+    if (conference && isEligibleRegistrationConference(conference)) {
       setConferences(prev => {
-        const idx = prev.findIndex(c => c.id === conference.id || c.slug === conference.slug);
+        const filteredPrev = prev.filter(isEligibleRegistrationConference);
+        const idx = filteredPrev.findIndex(c => c.id === conference.id || c.slug === conference.slug);
         if (idx >= 0) {
-          const next = [...prev];
+          const next = [...filteredPrev];
           next[idx] = conference;
           return next;
         }
-        return [conference, ...prev];
+        return sortConferencesDynamically([conference, ...filteredPrev]);
       });
       setSelectedConferenceId(conference.id);
     }
@@ -342,9 +348,17 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
     }
   }, [initialCategoryId]);
 
+  const eligibleConferences = useMemo(() => {
+    return sortConferencesDynamically(conferences.filter(isEligibleRegistrationConference));
+  }, [conferences]);
+
   const activeConference = useMemo(() => {
-    return conferences.find(c => c.id === selectedConferenceId) || conferences[0] || INITIAL_CONFERENCES[0];
-  }, [conferences, selectedConferenceId]);
+    if (eligibleConferences.length === 0) return undefined;
+    if (isLocked && routeSlug) {
+      return eligibleConferences.find(c => c.slug === routeSlug || String(c.id) === routeSlug);
+    }
+    return eligibleConferences.find(c => c.id === selectedConferenceId) || eligibleConferences[0];
+  }, [eligibleConferences, selectedConferenceId, isLocked, routeSlug]);
 
   const activeAvailability = useMemo(() => {
     return checkRegistrationAvailability(activeConference);
@@ -880,6 +894,96 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
           {/* STEP 1: Select Conference & Pass Category */}
           {step === 1 && (
             <div className="space-y-6 animate-in fade-in">
+              {isLoadingConferences ? (
+                <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading upcoming conferences">
+                  {!isLocked && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="h-3.5 w-36 bg-slate-200 rounded" />
+                        <span className="text-[11px] text-teal-700 font-medium flex items-center space-x-1">
+                          <span className="w-2.5 h-2.5 border-2 border-teal-600 border-t-transparent rounded-full animate-spin inline-block mr-1" />
+                          Loading congresses...
+                        </span>
+                      </div>
+                      <div className="h-11 w-full bg-slate-100 border border-slate-200 rounded-xl" />
+                    </div>
+                  )}
+
+                  {/* Conference Banner Skeleton */}
+                  <div className="bg-slate-900/90 rounded-2xl p-5 space-y-2.5">
+                    <div className="h-3 w-28 bg-teal-400/30 rounded" />
+                    <div className="h-4 w-3/4 max-w-md bg-slate-700 rounded" />
+                    <div className="flex items-center gap-4 pt-1">
+                      <div className="h-3 w-36 bg-slate-700/80 rounded" />
+                      <div className="h-3 w-28 bg-slate-700/80 rounded" />
+                    </div>
+                  </div>
+
+                  {/* Currency Selector Skeleton */}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
+                    <div className="h-6 w-48 bg-slate-200 rounded" />
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-32 bg-slate-200 rounded-full" />
+                      <div className="h-10 w-32 bg-slate-200 rounded-full" />
+                      <div className="h-10 w-32 bg-slate-200 rounded-full" />
+                    </div>
+                  </div>
+
+                  {/* Categories Table Skeleton */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="h-3.5 w-64 bg-slate-200 rounded" />
+                      <div className="h-5 w-28 bg-slate-200 rounded-full" />
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 overflow-hidden">
+                      <div className="h-12 bg-slate-200/80" />
+                      <div className="divide-y divide-slate-100 p-4 space-y-3">
+                        <div className="h-10 bg-slate-100 rounded-xl" />
+                        <div className="h-10 bg-slate-100 rounded-xl" />
+                        <div className="h-10 bg-slate-100 rounded-xl" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : !activeConference ? (
+                <div className="space-y-4">
+                  {loadError && (
+                    <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800 flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        <span>{loadError}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={loadConferencesData}
+                        className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
+                  <div className="p-8 text-center bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+                    <AlertCircle className="w-8 h-8 text-slate-400 mx-auto" />
+                    <h3 className="text-sm font-bold text-slate-800">No Upcoming Conferences Open for Registration</h3>
+                    <p className="text-xs text-slate-500 max-w-md mx-auto">
+                      There are currently no active upcoming scientific congresses accepting delegate registrations. Please check back soon or view our full conference calendar.
+                    </p>
+                    <div className="pt-1 flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onClose) onClose();
+                          else onNavigate('/conferences');
+                        }}
+                        className="px-4 py-2 bg-teal-800 hover:bg-teal-900 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        Browse All Conferences
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
               {/* Mandatory Select Conference Dropdown (Unchanged for general registration gateway, omitted on individual conference pages) */}
               {!isLocked && (
                 <div className="space-y-2">
@@ -887,12 +991,6 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                     <label htmlFor="select-conference" className="block text-xs font-bold uppercase tracking-wider text-slate-700 font-mono">
                       Select Conference <span className="text-rose-600 font-bold">*</span>
                     </label>
-                    {isLoadingConferences && (
-                      <span className="text-[11px] text-teal-700 font-medium flex items-center space-x-1">
-                        <span className="w-2.5 h-2.5 border-2 border-teal-600 border-t-transparent rounded-full animate-spin inline-block mr-1" />
-                        Loading congresses...
-                      </span>
-                    )}
                   </div>
 
                   {loadError && (
@@ -914,7 +1012,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                   <div className="relative">
                     <select
                       id="select-conference"
-                      value={selectedConferenceId || ''}
+                      value={activeConference.id || ''}
                       onChange={e => {
                         const newId = Number(e.target.value);
                         setSelectedConferenceId(newId);
@@ -923,22 +1021,20 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                         setDynamicCategories(null);
                         setCategoryQuantities({});
                       }}
-                      disabled={isLoadingConferences && conferences.length === 0}
                       className={`w-full bg-slate-50 border rounded-xl px-4 py-3 text-xs text-slate-900 font-semibold focus:bg-white focus:outline-none transition-colors cursor-pointer ${selectionError
                           ? 'border-rose-400 ring-1 ring-rose-400'
                           : 'border-slate-200 focus:border-teal-600'
                         }`}
                     >
                       <option value="" disabled>-- Select an Upcoming Scientific Congress --</option>
-                      {conferences.map(c => {
+                      {eligibleConferences.map(c => {
                         const dates = getConferenceDates(c);
                         const loc = getConferenceLocation(c);
                         const details = [dates, loc].filter(Boolean).join(' • ');
-                        const availability = checkRegistrationAvailability(c);
                         const label = details ? `${c.title} (${details})` : c.title;
                         return (
                           <option key={c.id} value={c.id}>
-                            {label}{!availability.available ? ' — [Registration Closed]' : ''}
+                            {label}
                           </option>
                         );
                       })}
@@ -954,32 +1050,13 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                 </div>
               )}
 
-              {/* Warning Notice if Selected Conference Registration is Closed */}
-              {activeConference && !activeAvailability.available && (
-                <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 text-xs text-amber-900 flex items-start space-x-3">
-                  <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="font-bold text-amber-950 text-xs">Registration Unavailable</h4>
-                    <p className="mt-0.5 text-amber-800">{activeAvailability.reason}</p>
-                    {!isLocked && (
-                      <p className="mt-1 text-slate-600">Please choose another upcoming congress from the dropdown above to complete your delegate registration.</p>
-                    )}
-                  </div>
-                </div>
-              )}
-
               {/* Conference Banner Details */}
               <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center space-x-2">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-teal-400 font-bold">
-                      {activeConference.domain || 'Scientific Congress'}
+                      {activeConference.short_title || activeConference.featured_badge || activeConference.conference_code || 'Scientific Congress'}
                     </span>
-                    {!activeAvailability.available && (
-                      <span className="text-[10px] font-mono font-bold bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded-full">
-                        Registration Closed
-                      </span>
-                    )}
                   </div>
                   <h3 className="text-sm font-bold text-white">{activeConference.title}</h3>
                   <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300 pt-1">
@@ -1526,6 +1603,8 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                   </div>
                 </div>
               </div>
+                </>
+              )}
             </div>
           )}
 
@@ -1661,7 +1740,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                   Delegate Registration Confirmed!
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Welcome to {activeConference.title}. Your pass and official tax receipt are ready.
+                  Welcome to {activeConference?.title || 'the Scientific Congress'}. Your pass and official tax receipt are ready.
                 </p>
               </div>
 
@@ -1670,7 +1749,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <div>
                     <span className="text-[10px] font-mono uppercase text-teal-400 font-bold block">SCINS MEDIA INTERNATIONAL</span>
-                    <h4 className="text-sm font-bold text-white">{activeConference.short_title || activeConference.title}</h4>
+                    <h4 className="text-sm font-bold text-white">{activeConference?.short_title || activeConference?.title || 'Scientific Congress'}</h4>
                   </div>
                   <span className="text-xs font-mono font-bold bg-teal-950 text-teal-400 border border-teal-800 px-2 py-0.5 rounded">
                     PAID
@@ -1752,7 +1831,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
           )}
 
           {/* Navigation Controls */}
-          {step < 3 && !isVerifyingSession && (
+          {step < 3 && !isVerifyingSession && !(step === 1 && (isLoadingConferences || !activeConference)) && (
             <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
               {step > 1 ? (
                 <button

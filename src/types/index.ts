@@ -616,3 +616,28 @@ export interface TermsContent {
   sections: TermsSection[];
   updated_at?: string;
 }
+
+export type PopupPageKey =
+  | 'home'
+  | 'conferences'
+  | 'conference_details'
+  | 'registration'
+  | 'abstract_submission'
+  | 'brochure'
+  | 'about'
+  | 'contact'
+  | 'terms';
+
+export interface AnnouncementPopup {
+  id: number;
+  heading: string;
+  content: string;
+  link_text: string;
+  link_url: string;
+  pages: PopupPageKey[];
+  enabled: boolean;
+  start_date?: string;
+  expiry_date?: string;
+  created_at?: string;
+  updated_at?: string;
+}

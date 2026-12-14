@@ -755,6 +755,23 @@ CREATE TABLE brochure_enquiries (
     INDEX idx_brochure_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 23. Website Announcement Popups
+CREATE TABLE IF NOT EXISTS announcement_popups (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    heading VARCHAR(255) NOT NULL,
+    content TEXT NOT NULL,
+    link_text VARCHAR(255) DEFAULT '',
+    link_url VARCHAR(500) DEFAULT '',
+    pages JSON NOT NULL,
+    enabled BOOLEAN DEFAULT TRUE,
+    start_date DATE NULL,
+    expiry_date DATE NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_popups_enabled (enabled),
+    INDEX idx_popups_dates (start_date, expiry_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- -----------------------------------------------------------------------------
 -- SEED DATA
 -- -----------------------------------------------------------------------------
