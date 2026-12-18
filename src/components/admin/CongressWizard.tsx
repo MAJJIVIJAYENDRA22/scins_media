@@ -1029,9 +1029,9 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
       start_time: '11:00',
       end_time: '12:00',
       title: 'New Scientific Plenary Session',
-      room: 'Auditorium Hall A',
+      room: '',
       track: 'Plenary Track',
-      speaker_name: 'Distinguished Presenter'
+      speaker_name: ''
     };
     setFormData(prev => ({
       ...prev,
@@ -3381,11 +3381,11 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
 
               {step11Tab === 'sessions' ? (
                 <>
-                  {/* Automatic Time-Based Ordering Callout */}
+                  {/* Scientific Breakout Tracks Callout */}
                   <div className="bg-teal-50/80 border border-teal-200 p-3 rounded-2xl flex items-center space-x-2.5 text-xs text-teal-900">
-                    <Clock className="w-4 h-4 text-teal-700 shrink-0" />
+                    <Layers className="w-4 h-4 text-teal-700 shrink-0" />
                     <span>
-                      <strong>Scientific Breakout Tracks:</strong> Arranged chronologically by <strong>Start Time</strong> on the public schedule. Add as many tracks as required.
+                      <strong>Scientific Breakout Tracks:</strong> Add and organize as many scientific breakout tracks as required.
                     </span>
                   </div>
 
@@ -3421,14 +3421,8 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                                   {idx + 1}
                                 </span>
                                 <span className="font-mono text-xs font-bold text-teal-900">{ses.session_code || `SES-${idx + 1}`}</span>
-                                <span className="text-[10px] font-semibold text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                                  {ses.track || `Track ${idx + 1}`}
-                                </span>
                               </div>
                               <div className="flex items-center space-x-1">
-                                <span className="text-[10px] font-mono text-teal-800 font-semibold mr-1.5">
-                                  {ses.start_time || '09:00'} – {ses.end_time || '10:30'}
-                                </span>
                                 <button
                                   type="button"
                                   onClick={() => handleMoveTrack(idx, 'up')}
@@ -3469,57 +3463,6 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                               onChange={e => handleUpdateSession(idx, 'title', e.target.value)}
                               className="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-900 font-medium focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
                             />
-
-                            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px]">
-                              <div className="sm:col-span-2">
-                                <label className="block text-[9px] text-slate-500 font-semibold mb-0.5">Track / Discipline</label>
-                                <input
-                                  type="text"
-                                  value={ses.track}
-                                  onChange={e => handleUpdateSession(idx, 'track', e.target.value)}
-                                  placeholder="e.g. Core Science"
-                                  className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-700"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[9px] text-slate-500 font-semibold mb-0.5">Hall / Room</label>
-                                <input
-                                  type="text"
-                                  value={ses.room}
-                                  onChange={e => handleUpdateSession(idx, 'room', e.target.value)}
-                                  placeholder="Hall name"
-                                  className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-700"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[9px] text-slate-500 font-semibold mb-0.5">Session Format</label>
-                                <input
-                                  type="text"
-                                  value={ses.session_type}
-                                  onChange={e => handleUpdateSession(idx, 'session_type', e.target.value)}
-                                  placeholder="Session Type"
-                                  className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-700"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[9px] text-slate-500 font-semibold mb-0.5">Start Time</label>
-                                <input
-                                  type="time"
-                                  value={ses.start_time || '09:00'}
-                                  onChange={e => handleUpdateSession(idx, 'start_time', e.target.value)}
-                                  className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-900 font-mono"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[9px] text-slate-500 font-semibold mb-0.5">End Time</label>
-                                <input
-                                  type="time"
-                                  value={ses.end_time || '10:30'}
-                                  onChange={e => handleUpdateSession(idx, 'end_time', e.target.value)}
-                                  className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-900 font-mono"
-                                />
-                              </div>
-                            </div>
                           </div>
                         ))}
 
@@ -3568,9 +3511,6 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                               <span className="text-xs font-bold font-mono text-teal-800 bg-white px-2 py-0.5 rounded border border-slate-200">
                                 {item.start_time} – {item.end_time}
                               </span>
-                              <span className="text-[10px] font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded">
-                                {item.room || 'Main Hall'}
-                              </span>
                             </div>
                             <button
                               type="button"
@@ -3593,7 +3533,7 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                             />
                           </div>
 
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                          <div className="grid grid-cols-2 gap-2 text-[11px]">
                             <div>
                               <label className="block text-[9px] text-slate-500 font-semibold mb-0.5">Start Time</label>
                               <input
@@ -3610,26 +3550,6 @@ export const CongressWizard: React.FC<CongressWizardProps> = ({
                                 value={item.end_time || '10:00'}
                                 onChange={e => handleUpdateScheduleItem(item.id, 'end_time', e.target.value)}
                                 className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-900 font-mono"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-[9px] text-slate-500 font-semibold mb-0.5">Room / Hall</label>
-                              <input
-                                type="text"
-                                value={item.room || ''}
-                                onChange={e => handleUpdateScheduleItem(item.id, 'room', e.target.value)}
-                                placeholder="Auditorium"
-                                className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-700"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-[9px] text-slate-500 font-semibold mb-0.5">Speaker Name</label>
-                              <input
-                                type="text"
-                                value={item.speaker_name || ''}
-                                onChange={e => handleUpdateScheduleItem(item.id, 'speaker_name', e.target.value)}
-                                placeholder="Prof. Speaker"
-                                className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-700"
                               />
                             </div>
                           </div>

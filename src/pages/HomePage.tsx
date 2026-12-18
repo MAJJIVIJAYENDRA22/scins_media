@@ -30,7 +30,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   testimonials: _testimonials = TESTIMONIALS,
   onSelectConference = (_slug: string) => {},
   onNavigate = (_path: string) => {},
-  onOpenSearch = () => {}
+  onOpenSearch: _onOpenSearch = () => {}
 }) => {
   // Smooth scroll support on direct URL access or refresh with hash anchor
   useEffect(() => {
@@ -60,10 +60,10 @@ export const HomePage: React.FC<HomePageProps> = ({
   return (
     <div id="scinsmedia-home-page" className="min-h-screen bg-[#F8FAFC] text-slate-900 overflow-x-hidden pt-20">
       {/* 1. HERO SECTION */}
-      <section className="relative min-h-[85vh] flex items-center justify-center overflow-hidden px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-white via-slate-50 to-[#F8FAFC] border-b border-slate-200/80">
+      <section className="relative min-h-[64vh] sm:min-h-[70vh] flex items-center justify-center overflow-hidden px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-white via-slate-50 to-[#F8FAFC] border-b border-slate-200/80">
         <HeroVisual />
 
-        <div className="relative z-10 max-w-5xl mx-auto text-center py-16 sm:py-24 space-y-6">
+        <div className="relative z-10 max-w-5xl mx-auto text-center py-14 sm:py-20 space-y-6">
           {/* Scientific Badge */}
           <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-teal-50 border border-teal-200/80 text-teal-800 text-xs font-bold tracking-wide uppercase shadow-sm">
             <Sparkles className="w-3.5 h-3.5 text-teal-600 animate-spin" />
@@ -83,8 +83,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             Connecting leading researchers, universities, healthcare pioneers, and industry leaders across 170+ nations through peer-reviewed congresses, Elsevier/Scopus publications, and cross-disciplinary symposiums.
           </p>
 
-          {/* Primary Action Buttons */}
-          <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3.5 max-w-md mx-auto">
+          {/* Primary Action Button */}
+          <div className="pt-2 flex items-center justify-center">
             <a
               href="/conferences"
               onClick={(e) => {
@@ -99,36 +99,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               }}
               className="w-full sm:w-auto px-7 py-3.5 bg-[#0A2540] hover:bg-[#0E7490] text-white rounded-2xl text-sm font-semibold shadow-lg shadow-slate-900/10 flex items-center justify-center space-x-2 transition-all hover:scale-[1.02] cursor-pointer text-center"
             >
-              <span>Explore Paris 2026 Flagship</span>
+              <span>Explore Conference</span>
               <ArrowRight className="w-4 h-4 text-teal-300" />
             </a>
-            <button
-              onClick={() => {
-                const el = document.getElementById('upcoming-conferences') || document.getElementById('conference-discovery-section');
-                el?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="w-full sm:w-auto px-7 py-3.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 hover:border-slate-300 rounded-2xl text-sm font-semibold shadow-xs transition-all cursor-pointer"
-            >
-              Discover 500+ Conferences
-            </button>
-          </div>
-
-          {/* Instant Search Bar Trigger */}
-          <div className="pt-6 max-w-2xl mx-auto">
-            <div
-              onClick={onOpenSearch}
-              className="w-full bg-white/90 backdrop-blur-md border border-slate-300/80 hover:border-teal-500 rounded-2xl p-2 sm:p-2.5 flex items-center justify-between shadow-lg shadow-slate-200/50 cursor-pointer transition-all group"
-            >
-              <div className="flex items-center space-x-3 pl-3 text-slate-400 group-hover:text-slate-600">
-                <Search className="w-5 h-5 text-teal-600 flex-shrink-0" />
-                <span className="text-xs sm:text-sm text-slate-500">
-                  Search by domain, topic, city (e.g., Paris, Biopolymers, Nanomedicine, AI)...
-                </span>
-              </div>
-              <span className="hidden sm:inline-flex px-3 py-1.5 bg-slate-100 group-hover:bg-teal-50 text-slate-600 group-hover:text-teal-700 text-xs font-semibold rounded-xl transition-colors">
-                Quick Search
-              </span>
-            </div>
           </div>
         </div>
       </section>
@@ -136,26 +109,21 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 2. GLOBAL IMPACT STATS */}
       <section className="bg-[#0A2540] text-white py-14 border-y border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
-            <div className="text-center pt-4 lg:pt-0">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 divide-y sm:divide-y-0 sm:divide-x divide-slate-800">
+            <div className="text-center">
               <div className="text-3xl sm:text-4xl font-extrabold text-[#14B8A6] font-display">170+</div>
               <div className="text-xs sm:text-sm text-slate-200 font-medium mt-1">Participating Countries</div>
               <div className="text-[11px] text-slate-400 mt-0.5">International delegations</div>
             </div>
-            <div className="text-center pt-4 lg:pt-0">
+            <div className="text-center pt-6 sm:pt-0">
               <div className="text-3xl sm:text-4xl font-extrabold text-[#14B8A6] font-display">2,500+</div>
               <div className="text-xs sm:text-sm text-slate-200 font-medium mt-1">Academic & Research Partners</div>
               <div className="text-[11px] text-slate-400 mt-0.5">Top-tier universities & institutes</div>
             </div>
-            <div className="text-center pt-4 lg:pt-0">
-              <div className="text-3xl sm:text-4xl font-extrabold text-[#14B8A6] font-display">100,000+</div>
+            <div className="text-center pt-6 sm:pt-0">
+              <div className="text-3xl sm:text-4xl font-extrabold text-[#14B8A6] font-display">25143+</div>
               <div className="text-xs sm:text-sm text-slate-200 font-medium mt-1">Scientists & Researchers</div>
               <div className="text-[11px] text-slate-400 mt-0.5">Active scholarly network</div>
-            </div>
-            <div className="text-center pt-4 lg:pt-0">
-              <div className="text-3xl sm:text-4xl font-extrabold text-[#14B8A6] font-display">500+</div>
-              <div className="text-xs sm:text-sm text-slate-200 font-medium mt-1">Conferences & Proceedings</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Scopus & SCI indexed</div>
             </div>
           </div>
         </div>

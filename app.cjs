@@ -4,6 +4,7 @@
 const path = require('path');
 const fs = require('fs');
 
+
 // Ensure .env is explicitly loaded from the application root directory under Passenger
 const envPath = path.join(__dirname, '.env');
 if (fs.existsSync(envPath)) {
@@ -16,4 +17,3 @@ if (fs.existsSync(envPath)) {
 
 const distServer = path.join(__dirname, 'dist', 'server.cjs');
 require(distServer);
-

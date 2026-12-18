@@ -283,6 +283,25 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [isCarouselHovered, setIsCarouselHovered] = useState(false);
 
+  // Single-line Registration Categories horizontal scroll state
+  const pricingScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollPricingLeft, setCanScrollPricingLeft] = useState(false);
+  const [canScrollPricingRight, setCanScrollPricingRight] = useState(false);
+
+  const updatePricingScrollControls = () => {
+    const el = pricingScrollRef.current;
+    if (!el) return;
+    setCanScrollPricingLeft(el.scrollLeft > 4);
+    setCanScrollPricingRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  const scrollPricingCards = (direction: 'left' | 'right') => {
+    const el = pricingScrollRef.current;
+    if (!el) return;
+    const step = Math.max(280, Math.round(el.clientWidth * 0.75));
+    el.scrollBy({ left: direction === 'left' ? -step : step, behavior: 'smooth' });
+  };
+
   const carouselItems = useMemo(() => {
     const items: Array<{
       id: string;
@@ -444,6 +463,15 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
       setSelectedCurrency(availableCurrencies[0]);
     }
   }, [availableCurrencies, selectedCurrency]);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(updatePricingScrollControls);
+    window.addEventListener('resize', updatePricingScrollControls);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', updatePricingScrollControls);
+    };
+  }, [categories, selectedCurrency]);
 
   // Organizing Committee strictly isolated for this conference from database records
   const committeeMembers = useMemo(() => {
@@ -914,8 +942,8 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                   onClick={() => scrollToSlide(idx)}
                   aria-label={`Go to slide ${idx + 1}`}
                   className={`transition-all duration-300 rounded-full cursor-pointer ${idx === carouselIndex
-                      ? 'w-7 h-2 bg-teal-400'
-                      : 'w-2 h-2 bg-slate-700 hover:bg-slate-500'
+                    ? 'w-7 h-2 bg-teal-400'
+                    : 'w-2 h-2 bg-slate-700 hover:bg-slate-500'
                     }`}
                 />
               ))}
@@ -1056,8 +1084,8 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
                     type="button"
                     onClick={() => setActiveDay(day)}
                     className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs ${activeDay === day
-                        ? 'bg-[#0A2540] text-white shadow-md'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      ? 'bg-[#0A2540] text-white shadow-md'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                       }`}
                   >
                     {day} ({getDayDateLabel(day)})
@@ -1068,29 +1096,21 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
           </div>
 
           {/* Schedule List & Image 50/50 Split Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
             {/* Left side: Schedule List */}
-            <div className="space-y-3">
+            <div className="space-y-3 w-full">
               {daySchedule.map(item => (
                 <div
                   key={item.id}
-                  className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-start space-x-4 hover:bg-teal-50/40 transition-colors"
+                  className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center gap-4 hover:bg-teal-50/40 transition-colors"
                 >
-                  <div className="w-28 flex-shrink-0 text-xs font-bold text-[#0E7490] font-mono pt-0.5">
-                    {item.start_time} – {item.end_time}
+                  <div className="w-28 sm:w-32 flex-shrink-0 flex items-center justify-center">
+                    <span className="inline-block text-[11px] font-bold uppercase bg-slate-200 text-slate-800 px-2.5 py-1 rounded font-mono tracking-wide whitespace-nowrap">
+                      {item.start_time} – {item.end_time}
+                    </span>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center space-x-2">
-                      <span className="text-[10px] font-bold uppercase bg-slate-200 text-slate-700 px-2 py-0.5 rounded">
-                        {item.room}
-                      </span>
-                    </div>
-                    <h4 className="text-sm font-bold text-slate-900 mt-1 leading-snug font-display">{item.title}</h4>
-                    {item.speaker_name && (
-                      <p className="text-xs text-slate-600 mt-0.5">
-                        Speaker: <span className="font-semibold text-slate-800">{item.speaker_name}</span>
-                      </p>
-                    )}
+                  <div className="flex-1 min-w-0 text-left">
+                    <h4 className="text-sm font-bold text-slate-900 leading-snug font-display">{item.title}</h4>
                   </div>
                 </div>
               ))}
@@ -1311,32 +1331,64 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
           </p>
         </div>
 
-        {/* Currency Selector Pills */}
-        {availableCurrencies.length > 0 && (
-          <div className="flex flex-wrap items-center justify-center gap-2 mb-10">
-            <span className="text-xs font-semibold text-slate-500 mr-1">Select Currency:</span>
-            {availableCurrencies.map(curr => {
-              const sym = getCurrencySymbol(curr);
-              const isActive = selectedCurrency === curr;
-              return (
-                <button
-                  key={curr}
-                  type="button"
-                  onClick={() => setSelectedCurrency(curr)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center space-x-1.5 ${isActive
+        {/* Currency Selector Pills & Scroll Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div className="flex-1 hidden sm:block" />
+          {availableCurrencies.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 mx-auto">
+              <span className="text-xs font-semibold text-slate-500 mr-1">Select Currency:</span>
+              {availableCurrencies.map(curr => {
+                const sym = getCurrencySymbol(curr);
+                const isActive = selectedCurrency === curr;
+                return (
+                  <button
+                    key={curr}
+                    type="button"
+                    onClick={() => setSelectedCurrency(curr)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center space-x-1.5 ${isActive
                       ? 'bg-[#0A2540] text-white shadow-sm ring-2 ring-teal-500/30'
                       : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-                    }`}
-                >
-                  <span>{curr}</span>
-                  <span className={isActive ? 'text-teal-300' : 'text-slate-400'}>({sym})</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+                      }`}
+                  >
+                    <span>{curr}</span>
+                    <span className={isActive ? 'text-teal-300' : 'text-slate-400'}>({sym})</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="flex-1 flex items-center justify-end space-x-2">
+            {(canScrollPricingLeft || canScrollPricingRight) && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => scrollPricingCards('left')}
+                  disabled={!canScrollPricingLeft}
+                  aria-label="Scroll registration categories left"
+                  className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-[#0A2540] hover:text-white hover:border-[#0A2540] disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-slate-700 disabled:hover:border-slate-200 transition-all cursor-pointer disabled:cursor-not-allowed shadow-2xs"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollPricingCards('right')}
+                  disabled={!canScrollPricingRight}
+                  aria-label="Scroll registration categories right"
+                  className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-[#0A2540] hover:text-white hover:border-[#0A2540] disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-slate-700 disabled:hover:border-slate-200 transition-all cursor-pointer disabled:cursor-not-allowed shadow-2xs"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div
+          ref={pricingScrollRef}
+          onScroll={updatePricingScrollControls}
+          className="flex flex-nowrap gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth touch-pan-x pb-4"
+        >
           {categories
             .filter(cat => cat.is_active !== false)
             .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
@@ -1348,7 +1400,7 @@ export const ConferenceDetailsPage: React.FC<ConferenceDetailsPageProps> = ({
               return (
                 <div
                   key={cat.id}
-                  className="bg-white rounded-3xl border border-slate-200/90 hover:border-[#0E7490] hover:shadow-xl transition-all p-6 flex flex-col justify-between"
+                  className="w-[270px] sm:w-[285px] lg:w-[calc((100%-3.75rem)/4)] min-w-[265px] shrink-0 snap-start bg-white rounded-3xl border border-slate-200/90 hover:border-[#0E7490] hover:shadow-xl transition-all p-6 flex flex-col justify-between"
                 >
                   <div className="space-y-4">
                     <div>

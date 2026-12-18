@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Search, BookOpen } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { Session } from '../types';
 import { api } from '../services/api';
 import { SESSIONS_20 } from '../data/initialData';
@@ -44,14 +44,8 @@ export const ScientificSessionsSection: React.FC<ScientificSessionsSectionProps>
     }
   }, [initialSessions]);
 
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [sessionSearch, setSessionSearch] = useState<string>('');
+  const [_isLoading, setIsLoading] = useState<boolean>(false);
   const [showAll, setShowAll] = useState<boolean>(false);
-
-  // Reset showAll if search term changes
-  useEffect(() => {
-    setShowAll(false);
-  }, [sessionSearch]);
 
   // Load latest published sessions from backend database
   const loadSessions = useCallback(async () => {
@@ -128,14 +122,10 @@ export const ScientificSessionsSection: React.FC<ScientificSessionsSectionProps>
     });
   }, [sessions, conferenceId]);
 
-  // Filtered sessions based strictly on title search, automatically sorted chronologically by Start Time
+  // Published sessions automatically sorted chronologically by Start Time
   const filteredSessions = useMemo(() => {
-    const list = publishedSessions.filter(s => {
-      const q = sessionSearch.trim().toLowerCase();
-      return !q || s.title.toLowerCase().includes(q);
-    });
-    return sortByStartTime(list);
-  }, [publishedSessions, sessionSearch]);
+    return sortByStartTime(publishedSessions);
+  }, [publishedSessions]);
 
   // Show 8 sessions initially, or all when expanded
   const displayedSessions = useMemo(() => {
@@ -158,30 +148,24 @@ export const ScientificSessionsSection: React.FC<ScientificSessionsSectionProps>
           </p>
         </div>
 
-        {/* Dynamic Search */}
-        <div className="bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs max-w-lg mx-auto mb-6">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search sessions..."
-              value={sessionSearch}
-              onChange={e => setSessionSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#0E7490] focus:ring-1 focus:ring-[#0E7490] transition-colors"
-            />
-          </div>
-        </div>
-
         {/* Dynamic Sessions Grid: 4 cols desktop (4x2 initially), 2 cols tablet, 1 col mobile */}
         {displayedSessions.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+            <div
+              className={
+                displayedSessions.length < 4
+                  ? 'flex flex-wrap justify-center gap-3 sm:gap-3.5'
+                  : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5'
+              }
+            >
               {displayedSessions.map(session => (
                 <div
                   key={session.id}
-                  className="bg-white rounded-xl border border-slate-200/90 hover:border-[#0E7490] hover:shadow-xs transition-all p-3.5 sm:p-4 flex items-center min-h-[68px] sm:min-h-[76px] group"
+                  className={`bg-white rounded-xl border border-slate-200/90 hover:border-[#0E7490] hover:shadow-xs transition-all px-4 py-2 sm:px-5 sm:py-2.5 flex items-center justify-center text-center min-h-[44px] sm:min-h-[48px] group ${
+                    displayedSessions.length < 4 ? 'w-full sm:w-auto sm:min-w-[180px] lg:max-w-[240px]' : ''
+                  }`}
                 >
-                  <h3 className="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-[#0E7490] leading-snug transition-colors">
+                  <h3 className="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-[#0E7490] leading-snug transition-colors text-center">
                     {session.title}
                   </h3>
                 </div>
@@ -205,20 +189,11 @@ export const ScientificSessionsSection: React.FC<ScientificSessionsSectionProps>
           <div className="p-10 text-center bg-white rounded-xl border border-slate-200 shadow-xs max-w-lg mx-auto">
             <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2.5" />
             <div className="text-xs sm:text-sm font-bold text-slate-800">
-              No sessions match your search criteria
+              No scientific sessions configured yet
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Try adjusting your search query.
+              Check back soon for scientific tracks and session details.
             </p>
-            {sessionSearch && (
-              <button
-                type="button"
-                onClick={() => setSessionSearch('')}
-                className="mt-3.5 px-4 py-1.5 bg-[#0A2540] text-white rounded-lg text-xs font-semibold hover:bg-[#0E7490] transition-colors cursor-pointer"
-              >
-                Reset Search
-              </button>
-            )}
           </div>
         )}
       </div>

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   CheckCircle2,
   Calendar,
-  CreditCard,
   Building,
   MapPin,
   Mail
@@ -17,7 +16,7 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({
-  onNavigate = (_path: string) => {},
+  onNavigate = (_path: string) => { },
   onSelectConference: _onSelectConference,
   upcomingConferenceSlug = 'biopolymers-bioplastics-2026'
 }) => {
@@ -38,7 +37,7 @@ export const Footer: React.FC<FooterProps> = ({
         }
         return { ...INITIAL_ORGANIZATION_INFO, ...parsed };
       }
-    } catch {}
+    } catch { }
     return INITIAL_ORGANIZATION_INFO;
   });
 
@@ -56,7 +55,7 @@ export const Footer: React.FC<FooterProps> = ({
           }
           setOrgInfo({ ...INITIAL_ORGANIZATION_INFO, ...parsed });
         }
-      } catch {}
+      } catch { }
     };
     window.addEventListener('scins_organization_updated', handleUpdate);
     return () => window.removeEventListener('scins_organization_updated', handleUpdate);
@@ -89,28 +88,28 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   return (
-    <footer id="global-footer" className="bg-[#0A192F] text-slate-300 pt-16 pb-12 border-t border-slate-800 font-sans">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-        {/* Top 4-Column Ecosystem Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 pb-12 border-b border-slate-800/80 items-start">
-          {/* Col 1: Brand & Scientific Mission (5 cols) */}
-          <div className="lg:col-span-4 space-y-4">
+    <footer id="global-footer" className="bg-[#0A192F] text-slate-300 pt-10 pb-7 border-t border-slate-800 font-sans">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Top 3-Column Ecosystem Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-6 lg:gap-8 pb-7 border-b border-slate-800/80 items-start">
+          {/* Col 1: Brand & Scientific Mission */}
+          <div className="sm:col-span-2 lg:col-span-5 space-y-3">
             <div className="flex items-center">
               <span className="text-lg font-bold text-white tracking-wide font-display">
                 SCINS MEDIA
               </span>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-300 leading-relaxed max-w-md">
               SCINS MEDIA connects researchers, healthcare professionals, and industry experts through international conferences, scientific collaboration, and research publication opportunities, fostering knowledge exchange, interdisciplinary innovation, and global academic advancement.
             </p>
 
-            <div className="pt-2">
-              <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-200 mb-2 font-mono">
+            <div className="pt-1">
+              <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-200 mb-1.5 font-mono">
                 Subscribe to Scientific Bulletins
               </h5>
               {subscribed ? (
-                <div className="flex items-center space-x-2 text-xs text-teal-300 bg-teal-950/80 border border-teal-800/80 p-3 rounded-xl">
+                <div className="flex items-center space-x-2 text-xs text-teal-300 bg-teal-950/80 border border-teal-800/80 p-2.5 rounded-xl max-w-sm">
                   <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" />
                   <span>Subscribed to SCINS Media Research Intelligence alerts.</span>
                 </div>
@@ -136,76 +135,39 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
           </div>
 
-          {/* Col 2: Scientific Congresses (2 cols) */}
-          <div className="lg:col-span-2 space-y-3">
+          {/* Col 2: Conferences */}
+          <div className="lg:col-span-3 space-y-2.5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-white font-mono flex items-center space-x-1.5">
-              <Calendar className="w-3.5 h-3.5 text-teal-400" />
-              <span>Congresses</span>
+              <Calendar className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+              <span>Conferences</span>
             </h4>
-            <ul className="space-y-2 text-xs text-slate-300">
-              <li>
-                <a
-                  href="/conferences"
-                  onClick={(e) => handleLink(e, '/conferences')}
-                  className="hover:text-teal-300 transition-colors text-left cursor-pointer inline-block"
-                >
-                  All Conferences 2026
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/conferences"
-                  onClick={(e) => handleLink(e, '/conferences')}
-                  className="hover:text-teal-300 transition-colors text-left cursor-pointer inline-block"
-                >
-                  Call for Abstracts
-                </a>
-              </li>
+            <ul className="space-y-1.5 text-xs text-slate-300">
               <li>
                 <a
                   href="/about"
                   onClick={(e) => handleLink(e, '/about')}
                   className="hover:text-teal-300 transition-colors text-left cursor-pointer inline-block"
                 >
-                  Scientific Advisory Board
+                  About
                 </a>
               </li>
-            </ul>
-          </div>
-
-          {/* Col 3: Delegate & Registration (3 cols) */}
-          <div className="lg:col-span-3 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-white font-mono flex items-center space-x-1.5">
-              <CreditCard className="w-3.5 h-3.5 text-teal-400" />
-              <span>Delegates & Authors</span>
-            </h4>
-            <ul className="space-y-2 text-xs text-slate-300">
               <li>
                 <a
-                  href={`/conferences/${upcomingConferenceSlug}#registration-section`}
-                  onClick={(e) => handleLink(e, `/conferences/${upcomingConferenceSlug}#registration-section`)}
-                  className="hover:text-teal-300 transition-colors text-left cursor-pointer flex items-center space-x-1"
+                  href="/conferences"
+                  onClick={(e) => handleLink(e, '/conferences')}
+                  className="hover:text-teal-300 transition-colors text-left cursor-pointer inline-block"
+                >
+                  All Conferences
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/register"
+                  onClick={(e) => handleLink(e, '/register')}
+                  className="hover:text-teal-300 transition-colors text-left cursor-pointer inline-flex items-center space-x-1.5"
                 >
                   <span>Conference Registration</span>
                   <span className="text-[10px] bg-teal-900 text-teal-300 px-1.5 py-0.5 rounded font-mono">Live</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/contact"
-                  onClick={(e) => handleLink(e, '/contact')}
-                  className="hover:text-teal-300 transition-colors text-left cursor-pointer inline-block"
-                >
-                  Visa Support Letters
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/contact"
-                  onClick={(e) => handleLink(e, '/contact')}
-                  className="hover:text-teal-300 transition-colors text-left cursor-pointer inline-block"
-                >
-                  Institutional Bank Transfer / Invoice
                 </a>
               </li>
               <li>
@@ -220,18 +182,18 @@ export const Footer: React.FC<FooterProps> = ({
             </ul>
           </div>
 
-          {/* Col 4: Location (3 cols) */}
-          <div className="lg:col-span-3 space-y-3">
+          {/* Col 3: Location */}
+          <div className="lg:col-span-4 space-y-2.5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-white font-mono flex items-center space-x-1.5">
               <Building className="w-3.5 h-3.5 text-teal-400 shrink-0" />
               <span>Location:</span>
             </h4>
-            <div className="space-y-2.5 text-xs text-slate-300">
+            <div className="space-y-2 text-xs text-slate-300">
               <div className="flex items-start space-x-2 text-slate-300">
                 <MapPin className="w-3.5 h-3.5 text-teal-400 shrink-0 mt-0.5" />
                 <span>{orgInfo.headquarters_location || 'USA'}</span>
               </div>
-              <div className="flex items-center space-x-2 pt-0.5">
+              <div className="flex items-center space-x-2">
                 <Mail className="w-3.5 h-3.5 text-teal-400 shrink-0" />
                 <a
                   href={`mailto:${orgInfo.secretariat_email || 'scinsmedia@gmail.com'}`}
@@ -244,11 +206,10 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
         </div>
 
-        {/* Bottom Bar: Copyright, Compliance & Database Engine */}
-        <div className="flex flex-col md:flex-row items-center justify-between text-xs text-slate-400 space-y-4 md:space-y-0 pt-2">
+        {/* Bottom Bar: Copyright & Legal Links */}
+        <div className="flex flex-col md:flex-row items-center justify-between text-xs text-slate-400 space-y-2.5 md:space-y-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span>© {new Date().getFullYear()} SCINS Media Scientific Ecosystem. All rights reserved.</span>
-            <span>•</span>
+            <span>© {new Date().getFullYear()} SCINS Media Scientific. All rights reserved.</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-[11px]">

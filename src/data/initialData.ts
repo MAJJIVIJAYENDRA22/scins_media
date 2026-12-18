@@ -2664,4 +2664,3 @@ export const INITIAL_TERMS_CONTENT: TermsContent = {
   sections: INITIAL_TERMS_SECTIONS,
   updated_at: '2026-01-01'
 };
-
